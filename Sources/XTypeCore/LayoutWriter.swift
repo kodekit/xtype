@@ -72,10 +72,23 @@ final class Lookup {
     var marks: [MarkClass] = [], bases: [Int: [String: AnchorRec]] = [:], ligs: [Int: [[String: AnchorRec]]] = [:]
     init(_ k: Kind) { kind = k }
 
-    func addClassPair(_ a: Set<Int>, _ b: Set<Int>, _ v: ValueRec, _ w: ValueRec) {
-        let cur = classPairs.last!
-        if !cur.allSatisfy({ ($0.a == a || $0.a.isDisjoint(with: a)) && ($0.b == b || $0.b.isDisjoint(with: b)) }) { classPairs.append([]) }
-        classPairs[classPairs.count - 1].append((a, b, v, w))
+    func addClassPair(_ a: Set<Int>, _ b: Set<Int>, _ v: ValueRec, _ w: ValueRec) { classPairs[classPairs.count - 1].append((a, b, v, w)) }
+    /// Splits overlapping classes into disjoint ones, so a glyph in two classes still gets every rule that names it.
+    static func disjoint(_ rules: [(a: Set<Int>, b: Set<Int>, v: ValueRec, w: ValueRec)]) -> [(a: Set<Int>, b: Set<Int>, v: ValueRec, w: ValueRec)] {
+        var A: [Set<Int>: Int] = [:], B: [Set<Int>: Int] = [:], byPair: [[Int]: Int] = [:]
+        for (i, r) in rules.enumerated() { let x = A[r.a] ?? A.count; A[r.a] = x; let y = B[r.b] ?? B.count; B[r.b] = y; if byPair[[x, y]] == nil { byPair[[x, y]] = i } }
+        func atoms(_ m: [Set<Int>: Int]) -> [[Int]: Set<Int>] {
+            var sig: [Int: [Int]] = [:]; for (s, i) in m.sorted(by: { $0.value < $1.value }) { for g in s { sig[g, default: []].append(i) } }
+            var o: [[Int]: Set<Int>] = [:]; for (g, k) in sig { o[k, default: []].insert(g) }; return o
+        }
+        let pa = atoms(A), pb = atoms(B)
+        if pa.count == A.count, pb.count == B.count, pa.keys.allSatisfy({ $0.count == 1 }), pb.keys.allSatisfy({ $0.count == 1 }) { return rules }
+        var out: [(Int, (a: Set<Int>, b: Set<Int>, v: ValueRec, w: ValueRec))] = []
+        for (ka, ga) in pa { for (kb, gb) in pb {
+            var best = Int.max; for x in ka { for y in kb { if let i = byPair[[x, y]] { best = min(best, i) } } }
+            if best != .max { out.append((best, (ga, gb, rules[best].v, rules[best].w))) }
+        } }
+        return out.sorted { ($0.0, $0.1.a.min()!, $0.1.b.min()!) < ($1.0, $1.1.a.min()!, $1.1.b.min()!) }.map(\.1)
     }
 
     func subtables() throws -> [[UInt8]] {
@@ -134,7 +147,7 @@ final class Lookup {
                 for i in A.indices { for j in 0...B.count { let v = m[[i, j]] ?? z; v.0.write(b, f1); v.1.write(b, f2) } }
                 if let p = b.pack() { out.append(p) } else if A.count > 1 { let h = Set(A[..<(A.count / 2)]); try classes(rules.filter { h.contains($0.a) }); try classes(rules.filter { !h.contains($0.a) }) } else { _ = try must(b) }
             }
-            for s in classPairs { try classes(s) }
+            for s in classPairs { try classes(Lookup.disjoint(s)) }
             return out
         case .cursive:
             let g = cursive.keys.sorted(), b = Block(); if g.isEmpty { return [] }

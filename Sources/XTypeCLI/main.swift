@@ -22,7 +22,7 @@ do {
         let dir = URL(fileURLWithPath: args[2]); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var fonts: [CompiledFont] = []
         if has("--variable") { fonts.append(try Compiler.variable(f, options: o)) }
-        if has("--instances") || !has("--variable") { for i in f.instances where i.export { fonts.append(try Compiler.instance(f, i, options: o)) } }
+        if has("--instances") || !has("--variable") { for i in f.instances where i.export && (opt("--only").map { $0 == i.name } ?? true) { fonts.append(try Compiler.instance(f, i, options: o)) } }
         for c in fonts {
             for w in c.warnings { print("warning: \(w)") }
             let u = dir.appendingPathComponent(c.fileName); try c.data.write(to: u); let base = u.deletingPathExtension()

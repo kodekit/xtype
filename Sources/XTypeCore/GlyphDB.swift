@@ -39,6 +39,7 @@ public enum GlyphDB {
         let parts = g.name.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         let suffix = parts.count > 1 ? "." + parts[1] : ""
         if g.name.hasPrefix(".") { return g.name }
+        if let u = unicode(name: g.name), g.unicodes.contains(u), let n = aglSafe(u) { return n }
         if let u = g.unicodes.first { return aglSafe(u) ?? (u > 0xFFFF ? String(format: "u%05X", u) : String(format: "uni%04X", u)) }
         if let u = unicode(name: parts[0]) { return (aglSafe(u) ?? String(format: u > 0xFFFF ? "u%05X" : "uni%04X", u)) + suffix }
         let ok = g.name.unicodeScalars.map { s in s.isASCII && (s.properties.isAlphabetic || (48...57).contains(s.value) || s == "." || s == "_") ? String(s) : "_" }.joined()

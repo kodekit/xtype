@@ -8,13 +8,16 @@ public enum Boolean {
     public static func removeOverlap(_ paths: [Path]) -> [Path] { apply(.union, paths, []) }
 
     public static func apply(_ op: BoolOp, _ a: [Path], _ b: [Path]) -> [Path] {
-        let (out, open) = run(op, a, b); return out + open
+        let open = (a + b).filter { !$0.closed }
+        // Degenerate input (hairline backtracks, near-coincident curves) can leave a contour unclosed at one
+        // tolerance. Try others, and as a last resort hand back the input rather than lose a shape.
+        for k in [1.0, 10, 0.2, 40] { let (out, complete) = run(op, a, b, k); if complete { return out + open } }
+        return op == .union ? a + b : a
     }
 
     struct Item { var seg: Seg; var set: Int; var orig: Int; var t0: Double; var t1: Double; var box: Rect }
 
-    static func run(_ op: BoolOp, _ a: [Path], _ b: [Path]) -> ([Path], [Path]) {
-        let open = (a + b).filter { !$0.closed }
+    static func run(_ op: BoolOp, _ a: [Path], _ b: [Path], _ k: Double) -> ([Path], Bool) {
         var origs: [Seg] = [], mono: [Item] = []
         for (set, group) in [a, b].enumerated() {
             for p in group where p.closed {
@@ -29,43 +32,44 @@ public enum Boolean {
                 }
             }
         }
-        guard !mono.isEmpty else { return ([], open) }
+        guard !mono.isEmpty else { return ([], true) }
 
         // 1. cut at intersections (sweep over x keeps this near-linear for real glyphs)
         var cuts = Array(repeating: [Double](), count: mono.count)
         let order = mono.indices.sorted { mono[$0].box.x0 < mono[$1].box.x0 }
         var active: [Int] = []
         for i in order {
-            active.removeAll { mono[$0].box.x1 < mono[i].box.x0 - 1e-3 }
-            for j in active where mono[i].box.intersects(mono[j].box, pad: 1e-3) {
-                for (t, u) in intersections(mono[i].seg, mono[j].seg, tol: 1e-3) { cuts[i].append(t); cuts[j].append(u) }
+            active.removeAll { mono[$0].box.x1 < mono[i].box.x0 - 1e-3 * k }
+            for j in active where mono[i].box.intersects(mono[j].box, pad: 1e-3 * k) {
+                for (t, u) in intersections(mono[i].seg, mono[j].seg, tol: 1e-3 * k) { cuts[i].append(t); cuts[j].append(u) }
             }
             active.append(i)
         }
         var items: [Item] = []
         for (i, m) in mono.enumerated() {
             var ts = [0.0]
-            for t in cuts[i].sorted() where t > 0 && t < 1 && m.seg.at(t).dist(m.seg.at(ts.last!)) > 2e-3 && m.seg.at(t).dist(m.seg.end) > 2e-3 { ts.append(t) }
+            for t in cuts[i].sorted() where t > 0 && t < 1 && m.seg.at(t).dist(m.seg.at(ts.last!)) > 2e-3 * k && m.seg.at(t).dist(m.seg.end) > 2e-3 * k { ts.append(t) }
             ts.append(1)
             for (t0, t1) in zip(ts, ts.dropFirst()) {
-                let q = m.seg.sub(t0, t1), k = m.t1 - m.t0
-                items.append(Item(seg: q, set: m.set, orig: m.orig, t0: m.t0 + k * t0, t1: m.t0 + k * t1, box: q.controlBounds))
+                let q = m.seg.sub(t0, t1), span = m.t1 - m.t0
+                items.append(Item(seg: q, set: m.set, orig: m.orig, t0: m.t0 + span * t0, t1: m.t0 + span * t1, box: q.controlBounds))
             }
         }
 
         // 2. snap end points to shared vertices
+        let snap = 5e-3 * k
         var grid: [Int64: [Int]] = [:], verts: [Pt] = []
         func key(_ x: Int64, _ y: Int64) -> Int64 { x &* 1_000_003 &+ y }
         func vertex(_ p: Pt) -> Int {
-            let gx = Int64((p.x * 50).rounded(.down)), gy = Int64((p.y * 50).rounded(.down))
-            for dx in -1...1 { for dy in -1...1 { for v in grid[key(gx + Int64(dx), gy + Int64(dy))] ?? [] where verts[v].dist(p) < 5e-3 { return v } } }
+            let gx = Int64((p.x / snap / 2).rounded(.down)), gy = Int64((p.y / snap / 2).rounded(.down))
+            for dx in -1...1 { for dy in -1...1 { for v in grid[key(gx + Int64(dx), gy + Int64(dy))] ?? [] where verts[v].dist(p) < snap { return v } } }
             verts.append(p); grid[key(gx, gy), default: []].append(verts.count - 1); return verts.count - 1
         }
         struct Edge { var item: Item; var a: Int; var b: Int }
         var edges: [Edge] = []
         for var it in items {
             let u = vertex(it.seg.start), v = vertex(it.seg.end)
-            if u == v && it.seg.length < 0.05 { continue }
+            if u == v && it.seg.length < 10 * snap { continue }
             it.seg.start = verts[u]; it.seg.end = verts[v]; it.box = it.seg.controlBounds
             edges.append(Edge(item: it, a: u, b: v))
         }
@@ -100,7 +104,7 @@ public enum Boolean {
         for e in edges {
             // Sample where the edge is clearly away from horizontal so the offset changes sides cleanly.
             let s = e.item.seg, n = s.tangent(0.47).left, m = s.at(0.47)
-            let d = min(8e-3, max(1e-4, s.length * 0.02))
+            let d = min(8e-3 * k, max(1e-4, s.length * 0.02))
             let l = inside(winding(m + n * d)), r = inside(winding(m - n * d))
             guard l != r else { continue }
             var k = e
@@ -113,7 +117,7 @@ public enum Boolean {
         // 4. stitch; at shared vertices turn so that separate shapes stay separate
         var from: [Int: [Int]] = [:]
         for (i, e) in kept.enumerated() { from[e.a, default: []].append(i) }
-        var used = Array(repeating: false, count: kept.count), result: [Path] = []
+        var used = Array(repeating: false, count: kept.count), result: [Path] = [], lost = 0.0
         for s in kept.indices where !used[s] {
             var chain = [s]; used[s] = true
             while kept[chain.last!].b != kept[s].a {
@@ -123,10 +127,10 @@ public enum Boolean {
                 guard let next = options.min(by: { turn(back, kept[$0].item.seg) < turn(back, kept[$1].item.seg) }) else { break }
                 used[next] = true; chain.append(next)
             }
-            guard kept[chain.last!].b == kept[s].a else { continue }
+            guard kept[chain.last!].b == kept[s].a else { lost += chain.reduce(0) { $0 + kept[$1].item.seg.length }; continue }
             result.append(contentsOf: build(chain.map { kept[$0].item }, origs))
         }
-        return (result.filter { abs($0.area) > 0.5 }, open)
+        return (result.filter { abs($0.area) > 0.5 }, lost < 0.5)
     }
 
     /// Clockwise angle from `back` to the start of `s`.
