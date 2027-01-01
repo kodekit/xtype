@@ -43,7 +43,7 @@ Paths can carry a stroke that is expanded only on export. The inspector sets wid
 Turn these on in the View menu or inspector.
 
 - **Curvature:** a comb over each curve. Longer teeth mean tighter curves. A step between teeth is a bump the eye can see.
-- **Tension:** handle length as a percentage of the distance to the point where both handles would meet. Equal values give even curves.
+- **Tension:** for cubic curves, handle length as a percentage of the distance to the point where both handles would meet. Equal values give even curves.
 - **Problems:** arrows mark flaws. Move the pointer over an arrow to read it.
 - **Other Layers:** outlines of the other masters.
 - **Coordinates, Path Order, Hints, Grid:** drawing details.

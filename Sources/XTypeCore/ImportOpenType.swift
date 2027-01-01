@@ -392,7 +392,10 @@ enum GPOSImport {
                 } else if (ty == 4 || ty == 6), mark.contains(li), !done.contains([at]) {
                     done.insert([at]); _ = try q.u16(); let mc = try coverage(try g.at(at + (try q.u16()))), bc = try coverage(try g.at(at + (try q.u16()))), nc = try q.u16(), ma = at + (try q.u16()), ba = at + (try q.u16())
                     var m = try g.at(ma); _ = try m.u16(); let n0 = markN; markN += nc; var cn: [Int: String] = [:]
-                    for x in mc { let c = try m.u16(), o = try m.u16(); guard x < names.count else { continue }; if cn[c] == nil { cn[c] = anchorName(names[x], n0 + c) }; anchors[x, default: [:]]["_" + cn[c]!] = try anchor(ma + o) }
+                    var marks: [(Int, Int, Int)] = []; for x in mc { let c = try m.u16(), o = try m.u16(); if x < names.count { marks.append((x, c, o)) } }
+                    // A class is named after its first standard mark; two classes never share a name.
+                    for c in Set(marks.map(\.1)).sorted() { var n = marks.lazy.filter { $0.1 == c }.compactMap { anchorName(names[$0.0]) }.first ?? "mark\(n0 + c)"; while cn.values.contains(n) { n += "Alt" }; cn[c] = n }
+                    for (x, c, o) in marks { anchors[x, default: [:]]["_" + cn[c]!] = try anchor(ma + o) }
                     var b = try g.at(ba); _ = try b.u16(); for x in bc { for c in 0..<nc { let o = try b.u16(); if o != 0, x < names.count, let n = cn[c] { anchors[x, default: [:]][n] = try anchor(ba + o) } } }
                 }
             }
@@ -400,11 +403,11 @@ enum GPOSImport {
         if !k.isEmpty { for (i, m) in f.masters.enumerated() { f.kerning[m.id] = k.mapValues { $0.mapValues { $0[i] } } } }
         for (x, a) in anchors { if let i = f.glyphIndex(names[x]) { for l in f.glyphs[i].layers.indices { let mi = f.masters.firstIndex { $0.id == f.glyphs[i].layers[l].master } ?? 0; f.glyphs[i].layers[l].anchors = a.sorted { $0.key < $1.key }.map { Anchor($0.key, $0.value[mi].x, $0.value[mi].y) } } } }
     }
-    static func anchorName(_ g: String, _ i: Int) -> String {
+    static func anchorName(_ g: String) -> String? {
         if let u = GlyphDB.unicode(name: g), let c = Unicode.Scalar(u)?.properties.canonicalCombiningClass {
             switch c.rawValue { case 230: return "top"; case 220: return "bottom"; case 202: return g.contains("ogonek") || u == 0x328 ? "ogonek" : "bottom"; case 216: return "horn"; default: break }
         }
-        return "mark\(i)"
+        return nil
     }
 }
 

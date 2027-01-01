@@ -21,7 +21,7 @@ Masters must match in contour count, node count, node types, components and anch
 | Alternate | Another shape within an axis range, such as a dollar sign without the inner stroke in bold weights. Needed in every master |
 | Smart | See [Components](05-components-and-anchors.md) |
 
-New intermediate layers start from the interpolated shape. **Re-interpolate** redraws a layer from the others.
+New intermediate layers start from the interpolated shape. **Layer › Re-interpolate This Layer** redraws a layer from the others.
 
 ## Instances
 

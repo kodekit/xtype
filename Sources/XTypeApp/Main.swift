@@ -38,7 +38,7 @@ final class FontDocument: NSDocument {
     override func data(ofType t: String) throws -> Data { try MainActor.assumeIsolated { model.font }.data() }
     override func makeWindowControllers() {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 840), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        w.contentViewController = NSHostingController(rootView: MainView(model: model)); w.setContentSize(NSSize(width: 1320, height: 840)); w.minSize = NSSize(width: 900, height: 560); w.toolbarStyle = .unified; w.tabbingMode = .preferred; w.center(); let c = NSWindowController(window: w); c.shouldCascadeWindows = true; addWindowController(c) }
+        let host = NSHostingController(rootView: MainView(model: model)); host.sizingOptions = []; w.contentViewController = host; w.setContentSize(NSSize(width: 1320, height: 840)); w.minSize = NSSize(width: 900, height: 560); w.toolbarStyle = .unified; w.tabbingMode = .preferred; w.center(); let c = NSWindowController(window: w); c.shouldCascadeWindows = true; addWindowController(c) }
 }
 
 extension NSDocument { @MainActor static var front: FontModel? { (NSDocumentController.shared.currentDocument as? FontDocument ?? NSApp.orderedDocuments.first as? FontDocument)?.model } }

@@ -37,7 +37,7 @@ Each filter opens a panel with a live preview.
 | Transform | Move, scale, rotate |
 | Set Tension | Same tension for every curve |
 
-Filters change outlines. To keep the original, first choose **Add Layer › Backup of This Layer** or copy to the background.
+Filters change outlines. To keep the original, first choose **Layer › Backup of This Layer** or copy to the background.
 
 ## Trace and import
 

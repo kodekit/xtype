@@ -29,8 +29,8 @@ XType writes the `mark`, `mkmk` and `curs` features from anchors.
 A smart component changes shape per use, for example a stem with adjustable height.
 
 1. Open the part glyph, such as `_part.stem`.
-2. Choose **Add Layer › New Smart Axis…** and name it.
-3. Choose **Add Layer › Smart: … at Maximum** and draw the extreme. The master layer is the minimum.
+2. Choose **Layer › New Smart Axis…** and name it.
+3. Choose **Layer › Smart: … at Maximum** and draw the extreme. The master layer is the minimum.
 4. Use the part as a component. Its inspector shows a slider for each axis.
 
 Smart layers must have the same structure as the master layer.
