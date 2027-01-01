@@ -20,6 +20,14 @@ Font editor for macOS 26+, universal. User guide in `docs/`, code guide in `docs
 - macOS ignores TrueType hints, so they cannot be previewed.
 - Clean room: no code from Glyphs, FontLab, or GPL plugins such as HT Letterspacer.
 
+- Auto kerning constants in `Analysis.swift` were fitted to the designers' kerning of Alegreya, Bitter, Inter, Lato, Montserrat and Playfair, and checked on six other families. Re-measure against real fonts before changing them.
+- Imported mark classes share an anchor name only when all positions agree; `Tests/referee/marks.py` guards this.
+- SwiftUI writes `false` into an `.inspector` binding when it hides the pane itself, so that setter is ignored on purpose.
+- CI on Intel takes about 12 minutes for the universal build; arm64 about 5, but may queue.
+
+## State
+Version 1.0.0 on branch `claude/exciting-fermat-d2poi7`. Open points are listed in `docs/20-limits.md`.
+
 ## Commands
 - `swift test` — all tests
 - `Scripts/bundle.sh` — `dist/XType.app`
