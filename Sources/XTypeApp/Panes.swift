@@ -58,10 +58,10 @@ struct PreviewInspector: View { @Bindable var model: FontModel; @Bindable privat
 
 // MARK: - Check
 
-struct CheckView: View { let model: FontModel; @State private var tab = 0; @State private var closed: Set<String> = []; @State private var report: ComfortReport?; @State private var reportKey = ""
+struct CheckView: View { @Bindable var model: FontModel; private var tab: Int { model.checkTab }; @State private var closed: Set<String> = []; @State private var report: ComfortReport?; @State private var reportKey = ""
     private var groups: [(String, [Issue])] { Dictionary(grouping: model.issues, by: \.check).sorted { a, b in (a.value[0].severity, Lint.title(a.key)) < (b.value[0].severity, Lint.title(b.key)) }.map { ($0.key, $0.value) } }
     var body: some View {
-        VStack(spacing: 0) { HStack { Picker("View", selection: $tab) { Text("Problems").tag(0); Text("Reading Comfort").tag(1) }.pickerStyle(.segmented).labelsHidden().fixedSize(); Spacer(); if tab == 0 { if model.checking { ProgressView().controlSize(.small) }; Button("Run Script Checks") { Scripts.shared.runChecks(on: model) { model.issues += $0 } }.disabled(!Scripts.shared.items.contains { $0.kind == .check }); Button("Fix All") { fix(nil) }.disabled(!model.issues.contains(where: \.fixable)); Button("Check Again") { model.runChecks() } } }.padding(10).background(.bar); if tab == 0 { problems } else { comfort } }
+        VStack(spacing: 0) { HStack { Picker("View", selection: $model.checkTab) { Text("Problems").tag(0); Text("Reading Comfort").tag(1) }.pickerStyle(.segmented).labelsHidden().fixedSize(); Spacer(); if tab == 0 { if model.checking { ProgressView().controlSize(.small) }; Button("Run Script Checks") { Scripts.shared.runChecks(on: model) { model.issues += $0 } }.disabled(!Scripts.shared.items.contains { $0.kind == .check }); Button("Fix All") { fix(nil) }.disabled(!model.issues.contains(where: \.fixable)); Button("Check Again") { model.runChecks() } } }.padding(10).background(.bar); if tab == 0 { problems } else { comfort } }
         .onAppear { if model.checked != model.revision { model.runChecks() } }.onChange(of: model.revision) { model.runChecks() } }
     private var problems: some View {
         Group { if model.issues.isEmpty && !model.checking { ContentUnavailableView("No problems found", systemImage: "checkmark.circle") } else {

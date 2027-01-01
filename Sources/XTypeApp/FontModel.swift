@@ -44,6 +44,7 @@ struct Ref: Hashable { var path: Int, node: Int }
     var issues: [Issue] = []; var checked = -1; var checking = false
     var status = ""; var statusID = 0
     var scriptText = "// font.glyph(name), font.set(glyph) and paths(operation, …) are ready to use\nprint(font.names.length + ' glyphs');\n"
+    var checkTab = 0; var infoTab = "Font"
     var editFilter: FilterKind?; var showExport = false; var showAdd = false; var showDerive = false
     @ObservationIgnored weak var undo: UndoManager?
     @ObservationIgnored private var thumbs: [String: (CGPath, Double)] = [:]

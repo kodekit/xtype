@@ -1,8 +1,8 @@
 import SwiftUI
 import XTypeCore
 
-struct InfoView: View { let model: FontModel; @State private var tab = "Font"
-    var body: some View { VStack(spacing: 0) { Picker("Section", selection: $tab) { ForEach(["Font", "Axes", "Masters", "Instances", "Colours", "Parameters"], id: \.self) { Text($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(10); Divider(); Form { switch tab { case "Font": general; case "Axes": axes; case "Masters": masters; case "Instances": instances; case "Colours": colours; default: params } }.formStyle(.grouped) } }
+struct InfoView: View { @Bindable var model: FontModel; private var tab: String { model.infoTab }
+    var body: some View { VStack(spacing: 0) { Picker("Section", selection: $model.infoTab) { ForEach(["Font", "Axes", "Masters", "Instances", "Colours", "Parameters"], id: \.self) { Text($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(10); Divider(); Form { switch tab { case "Font": general; case "Axes": axes; case "Masters": masters; case "Instances": instances; case "Colours": colours; default: params } }.formStyle(.grouped) } }
     private func field(_ t: String, _ v: String, _ p: String = "", _ set: @escaping (String) -> Void) -> some View { LabeledContent(t) { Str(title: t, value: v, prompt: p, set: set).frame(maxWidth: 380) } }
     private func number(_ t: String, _ v: Double?, _ set: @escaping (Double) -> Void) -> some View { LabeledContent(t) { Num(title: t, value: v, width: 84, set: set) } }
     private func edit(_ b: @escaping (inout Font) -> Void) { model.edit("Font Info", b) }

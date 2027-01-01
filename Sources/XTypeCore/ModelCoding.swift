@@ -159,7 +159,12 @@ extension Font: Codable {
         let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         return try e.encode(self)
     }
-    public init(data: Data) throws { self = try JSONDecoder().decode(Font.self, from: data) }
+    public init(data: Data) throws {
+        do { self = try JSONDecoder().decode(Font.self, from: data) } catch let e as DecodingError {
+            let c: DecodingError.Context; var what = "has an unexpected value"
+            switch e { case .keyNotFound(let k, let x): c = x; what = "lacks “\(k.stringValue)”"; case .valueNotFound(_, let x), .typeMismatch(_, let x), .dataCorrupted(let x): c = x; @unknown default: throw e }
+            let at = c.codingPath.map { $0.intValue.map { "\($0 + 1)" } ?? $0.stringValue }.joined(separator: " › "); throw FontError(at.isEmpty ? "This is not a readable XType file." : "The XType file is damaged: \(at) \(what).") }
+    }
 }
 
 public struct FontError: Error, LocalizedError, CustomStringConvertible, Sendable {

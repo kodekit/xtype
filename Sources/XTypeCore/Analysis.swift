@@ -71,33 +71,49 @@ public enum Spacing {
 /// Kerning by comparison: pairs you kerned by hand (models) teach the engine how much optical white you want.
 public enum AutoKern {
     public struct Options: Sendable {
-        /// Ignore results smaller than this.
-        public var threshold = 8.0
-        /// Least allowed distance between two outlines.
+        /// Ignore results smaller than this, in thousandths of the em.
+        public var threshold = 10.0
+        /// Least allowed distance between two outlines, as a share of the x-height.
         public var minGap = 0.06
         /// Limits a correction, as a share of the em.
-        public var limit = 0.2
+        public var limit = 0.165
+        /// 1 follows the average strength of well-known text fonts.
+        public var strength = 1.0
         /// Rounds results to multiples of this.
         public var roundTo = 1.0
         public var models: [(String, String)] = []
         public init() {}
     }
-    struct Side { var e: [Double?]; var width: Double; var n: Int; var upper: Bool }
+    /// Where a punctuation mark sits; each place is kerned with its own strength.
+    enum Place { case letter, low, middle, high }
+    /// Distances to the outline per row, in thousandths of the em.
+    struct Side { var e: [Double?]; var upper: Bool; var place: Place }
+    // Fitted against the kerning of six text fonts and checked on six others. See docs/08-kerning.md.
+    private static let power = 1.65, depth = 0.61, outside = 0.57, most = 1.45, mostMark = 1.87, least = 0.74, mix = 0.36
+    private static func gain(_ a: Side, _ b: Side) -> Double {
+        switch a.place == .letter ? b.place : a.place { case .low: return 0.33; case .middle: return 0.31; case .high: return 0.28; case .letter: return !a.upper && b.upper ? 0.47 : 0.65 } }
     final class Measure {
-        let f: Font, m: Master, y0: Double, step: Double, rows: Int, cap: Double; private var cache: [String: (Side, Side)?] = [:]
-        init(_ f: Font, _ m: Master) { var q = f; q.buildIndex(); self.f = q; self.m = m; y0 = m.descender; step = (max(m.ascender, m.capHeight) - m.descender) / 64; rows = 65; cap = m.xHeight * 0.55 }
+        let f: Font, m: Master, y0: Double, step: Double, rows = 65, k: Double, cap: Double, lo: Int, hiLower: Int, hiUpper: Int; private var cache: [String: (Side, Side)?] = [:]
+        init(_ f: Font, _ m: Master) { var q = f; q.buildIndex(); self.f = q; self.m = m; y0 = m.descender; step = max(1e-6, (max(m.ascender, m.capHeight) - m.descender) / 64); k = 1000 / f.upm; cap = max(20, m.xHeight * k * AutoKern.depth)
+            let base = y0, st = step; func row(_ y: Double) -> Int { max(0, min(64, Int(((y - base) / st).rounded()))) }; lo = row(0); hiLower = row(m.xHeight); hiUpper = row(m.capHeight) }
         func sides(_ n: String) -> (l: Side, r: Side)? {
-            if let c = cache[n] { return c }; guard let g = f.glyph(n), let l = g.layer(m.id) else { cache[n] = .some(nil); return nil }; let p = Spacing.upright(f, l, m); let s = Scan(p, from: y0, to: y0 + step * Double(rows - 1), step: step), up = GlyphDB.isUpper(g)
+            if let c = cache[n] { return c }; guard let g = f.glyph(n), let l = g.layer(m.id) else { cache[n] = .some(nil); return nil }
+            let s = Scan(Spacing.upright(f, l, m), from: y0, to: y0 + step * Double(rows - 1), step: step), ink = s.rows.indices.filter { !s.rows[$0].isEmpty }
+            guard let first = ink.first, let last = ink.last else { cache[n] = .some(nil); return nil }
+            var place = Place.letter; if g.cat == .punctuation { let x = Double(hiLower - lo); place = Double(first - lo) < x * 0.15 ? .low : Double(first - lo) > x * 0.6 ? .high : Double(last - first) < x * 0.6 ? .middle : .low }
             // Corners are softened by looking one row up and down.
-            func soft(_ v: [Double?]) -> [Double?] { v.indices.map { i in let a = [i > 0 ? v[i - 1].map { $0 + step * 0.6 } : nil, v[i], i + 1 < v.count ? v[i + 1].map { $0 + step * 0.6 } : nil].compactMap { $0 }; return a.min() } }
-            let L = soft(s.left), R = soft(s.right.map { $0.map { l.width - $0 } }), r = L.contains { $0 != nil } ? (Side(e: L, width: l.width, n: 0, upper: up), Side(e: R, width: l.width, n: 0, upper: up)) : nil; cache[n] = .some(r); return r }
+            func soft(_ v: [Double?]) -> [Double?] { v.indices.map { i in let a = [i > 0 ? v[i - 1].map { $0 + 13 } : nil, v[i], i + 1 < v.count ? v[i + 1].map { $0 + 13 } : nil].compactMap { $0 }; return a.min() } }
+            let up = GlyphDB.isUpper(g) || g.cat == .number, L = soft(s.left.map { $0.map { $0 * k } }), R = soft(s.right.map { $0.map { (l.width - $0) * k } })
+            let r = (Side(e: L, upper: up, place: place), Side(e: R, upper: up, place: place)); cache[n] = .some(r); return r }
         /// Optical white between two glyphs at a kerning value: a power mean, so near points weigh more than far ones.
-        func white(_ a: Side, _ b: Side, _ k: Double) -> Double {
-            var s = 0.0, n = 0.0; let lo = Int(((0 - y0) / step).rounded()), hi = Int((((a.upper && b.upper ? m.capHeight : m.xHeight) - y0) / step).rounded())
-            for i in 0..<rows { let g = a.e[i].flatMap { x in b.e[i].map { x + $0 + k } }; let core = i >= lo && i <= hi; if g == nil && !core { continue }; let w = core ? 1.0 : 0.35, v = max(4, min(cap, g ?? cap)); s += w * pow(v, -1.6); n += w }
-            return n == 0 ? cap : pow(s / n, -1 / 1.6) }
+        func white(_ a: Side, _ b: Side, _ kern: Double) -> Double {
+            var s = 0.0, n = 0.0; let hi = a.upper && b.upper ? hiUpper : hiLower
+            for i in 0..<rows { let g = a.e[i].flatMap { x in b.e[i].map { x + $0 + kern } }; let core = i >= lo && i <= hi; if g == nil && !core { continue }; let w = core ? 1.0 : AutoKern.outside, v = max(4, min(cap, g ?? cap)); s += w * pow(v, -AutoKern.power); n += w }
+            return n == 0 ? cap : pow(s / n, -1 / AutoKern.power) }
         func gap(_ a: Side, _ b: Side) -> Double { var g = Double.infinity; for i in 0..<rows { if let x = a.e[i], let y = b.e[i] { g = min(g, x + y) } }; return g }
-        func solve(_ a: Side, _ b: Side, _ t: Double, _ lim: Double) -> Double { var lo = -lim, hi = lim; if white(a, b, lo) > t { return lo }; if white(a, b, hi) < t { return hi }; for _ in 0..<24 { let c = (lo + hi) / 2; if white(a, b, c) < t { lo = c } else { hi = c } }; return (lo + hi) / 2 }
+        /// Tightens until the white matches the target. Pairs that are already tight stay as spaced.
+        func solve(_ a: Side, _ b: Side, _ t: Double, _ limit: Double) -> Double { if white(a, b, 0) <= t { return 0 }; var lo = -limit, hi = 0.0; if white(a, b, lo) > t { return lo }; for _ in 0..<12 { let c = (lo + hi) / 2; if white(a, b, c) < t { lo = c } else { hi = c } }; return hi }
+        func distance(_ a: Side, _ b: Side) -> Double { var s = 0.0; for i in 0..<rows { let d = (max(0, min(cap, a.e[i] ?? cap)) - max(0, min(cap, b.e[i] ?? cap))) / cap; s += d * d }; return s / Double(rows) }
     }
     /// Optical kerning for the pairs given, without touching the font.
     public static func values(_ f: Font, pairs: [(String, String)], master id: String, options o: Options = Options()) -> [(String, String, Double)] {
@@ -105,27 +121,29 @@ public enum AutoKern {
         // The present spacing against straight letters is the designer's intent; kerning only repairs what spacing cannot.
         func first(_ n: [String]) -> (l: Side, r: Side)? { for x in n { if let s = q.sides(x) { return s } }; return nil }
         guard let ls = first(["n", "u", "H"]), let us = first(["H", "I", "n"]) else { return [] }
-        let L = q.white(ls.r, ls.l, 0), U = q.white(us.r, us.l, 0)
-        func clampRatio(_ v: Double) -> Double { max(0.75, min(1.35, v)) }
-        var ra: [String: Double] = [:], rb: [String: Double] = [:]
-        func ratio(_ n: String, right: Bool) -> Double {
-            if let v = right ? ra[n] : rb[n] { return v }; guard let s = q.sides(n) else { return 1 }; let up = s.l.upper, r = up ? us : ls
-            let v = clampRatio((right ? q.white(s.r, r.l, 0) : q.white(r.r, s.l, 0)) / (up ? U : L)); if right { ra[n] = v } else { rb[n] = v }; return v }
-        func target(_ a: String, _ b: String, _ x: Side, _ y: Side) -> Double { (x.upper && y.upper ? U : !x.upper && !y.upper ? L : (L + U) / 2) * ratio(a, right: true) * ratio(b, right: false) }
-        // Each model contributes the ratio between the white the designer chose and the default target.
-        let models = o.models.compactMap { a, b -> (Side, Side, Double)? in guard let x = q.sides(a), let y = q.sides(b) else { return nil }; return (x.r, y.l, q.white(x.r, y.l, q.f.kern(a, b, master: id) ?? 0) / target(a, b, x.r, y.l)) }
-        func diff(_ a: Side, _ b: Side) -> Double { var s = 0.0; for i in 0..<q.rows { let d = (min(q.cap, a.e[i] ?? q.cap) - min(q.cap, b.e[i] ?? q.cap)) / q.cap; s += d * d }; return s / Double(q.rows) }
+        let L = q.white(ls.r, ls.l, 0), U = q.white(us.r, us.l, 0); var ra: [String: Double] = [:], rb: [String: Double] = [:]
+        func ratio(_ n: String, _ s: (l: Side, r: Side), right: Bool) -> Double {
+            if let v = right ? ra[n] : rb[n] { return v }; let up = s.l.upper, r = up ? us : ls, w = right ? q.white(s.r, r.l, 0) : q.white(r.r, s.l, 0)
+            let v = max(least, min(s.l.place == .letter ? most : mostMark, w / (up ? U : L))); if right { ra[n] = v } else { rb[n] = v }; return v }
+        func raw(_ a: String, _ b: String, _ x: (l: Side, r: Side), _ y: (l: Side, r: Side)) -> Double {
+            let p = ratio(a, x, right: true), r = ratio(b, y, right: false); var c = p * r; if p > 1, r > 1 { c = max(p, r) + (c - max(p, r)) * mix }
+            let mixed = x.r.upper != y.l.upper && x.r.place == .letter && y.l.place == .letter; let base = x.r.upper && y.l.upper ? U : mixed ? (L + U) / 2 : L
+            return q.solve(x.r, y.l, base * c, o.limit * 1000) * gain(x.r, y.l) }
+        // Hand-kerned pairs set the overall strength and pull similar pairs towards their own correction.
+        struct Model { var x: Side, y: Side, k: Double, want: Double }
+        let models = o.models.compactMap { a, b -> Model? in guard let x = q.sides(a), let y = q.sides(b), let w = f.kern(a, b, master: id) else { return nil }; return Model(x: x.r, y: y.l, k: raw(a, b, x, y), want: w * q.k) }
+        var sx = 1000.0, sy = 1000.0; for c in models { sx += c.k * c.k; sy += c.k * c.want }; let scale = max(0.3, min(2.5, sy / sx)) * o.strength, unit = max(1, o.roundTo)
         return pairs.compactMap { a, b in
-            guard let x = q.sides(a), let y = q.sides(b) else { return nil }; var t = target(a, b, x.r, y.l)
-            if !models.isEmpty { var s = 1.0, w = 1.0; for c in models { let d = diff(c.0, x.r) + diff(c.1, y.l), k = 40 * exp(-d * 60); s += c.2 * k; w += k }; t *= s / w }
-            var k = q.solve(x.r, y.l, t, o.limit * f.upm); let g = q.gap(x.r, y.l); if g.isFinite { k = max(k, o.minGap * m.xHeight - g) }
-            k = (k / max(1, o.roundTo)).rounded() * max(1, o.roundTo); return abs(k) < o.threshold ? nil : (a, b, max(-o.limit * f.upm, min(o.limit * f.upm, k))) }
+            guard let x = q.sides(a), let y = q.sides(b) else { return nil }; var k = raw(a, b, x, y) * scale
+            if !models.isEmpty { var s = 0.0, w = 1.0; for c in models { let e = 4 * exp(-100 * (q.distance(c.x, x.r) + q.distance(c.y, y.l))); s += e * (c.want - scale * c.k); w += e }; k += s / w }
+            let g = q.gap(x.r, y.l); if g.isFinite { k = max(k, o.minGap * m.xHeight * q.k - g) }; if abs(k) < o.threshold { return nil }
+            k = (max(-o.limit * 1000, min(o.limit * 1000, k)) / q.k / unit).rounded() * unit; return k == 0 ? nil : (a, b, k) }
     }
     /// Puts glyphs with the same outer shape into kerning groups. Existing groups are kept.
     public static func makeGroups(_ f: inout Font) -> Int {
-        guard let m = f.defaultMaster else { return 0 }; let q = Measure(f, m); var n = 0; var reps: [(Bool, String, Side)] = []; let tol = 0.014 * f.upm
+        guard let m = f.defaultMaster else { return 0 }; let q = Measure(f, m); var n = 0; var reps: [(Bool, String, Side)] = []; let tol = 14.0
         func same(_ a: Side, _ b: Side) -> Bool { a.upper == b.upper && zip(a.e, b.e).allSatisfy { x, y in abs(min(q.cap, x ?? q.cap) - min(q.cap, y ?? q.cap)) < tol } }
-        for i in f.glyphs.indices { let g = f.glyphs[i]; guard g.export, [.letter, .number, .punctuation].contains(g.cat) else { continue }
+        for i in f.glyphs.indices.sorted(by: { (f.glyphs[$0].unicodes.min() ?? .max, $0) < (f.glyphs[$1].unicodes.min() ?? .max, $1) }) { let g = f.glyphs[i]; guard g.export, [.letter, .number, .punctuation].contains(g.cat) else { continue }
             let root = g.layers.first?.components.first.map(\.base); guard let s = q.sides(g.name) else { continue }
             for left in [true, false] { if (left ? g.kernLeft : g.kernRight) != nil { continue }; let side = left ? s.l : s.r; var name: String?
                 if let r = root, let b = q.f.glyph(r), b.cat == g.cat { name = (left ? f.glyph(r)?.kernLeft : f.glyph(r)?.kernRight) ?? r }
@@ -135,17 +153,26 @@ public enum AutoKern {
     }
     /// Kerns letters, figures and punctuation group against group. Pairs kerned by hand are kept unless `replace` is set.
     public static func run(_ f: inout Font, master id: String, options o: Options = Options(), replace: Bool = false) -> Int {
-        let g = f.glyphs.filter { $0.export && [.letter, .number, .punctuation].contains($0.cat) }; func reps(_ k: (Glyph) -> String?) -> [(key: String, glyph: Glyph)] { var seen = Set<String>(), out: [(String, Glyph)] = []; for x in g { let n = k(x).map { "@" + $0 } ?? x.name; if let r = k(x), x.name != r, g.contains(where: { $0.name == r }) { continue }; if seen.insert(n).inserted { out.append((n, x)) } }; return out }
+        // One entry per group: its key, its most basic letter and all scripts of its members.
+        struct Rep { var key: String, glyph: Glyph, scripts: Set<String> }
+        func reps(_ k: (Glyph) -> String?) -> [Rep] {
+            var at: [String: Int] = [:], out: [Rep] = []; func rank(_ g: Glyph) -> UInt32 { g.unicodes.min() ?? .max }
+            for x in f.glyphs where x.export && [.letter, .number, .punctuation].contains(x.cat) {
+                let n = k(x).map { "@" + $0 } ?? x.name, s = x.cat == .letter ? GlyphDB.script(x)?.tag : nil
+                if let i = at[n] { if let s { out[i].scripts.insert(s) }; if rank(x) < rank(out[i].glyph) { out[i].glyph = x } } else { at[n] = out.count; out.append(Rep(key: n, glyph: x, scripts: s.map { [$0] } ?? [])) } }
+            return out }
+        func ok(_ a: Rep, _ b: Rep) -> Bool {
+            let x = a.glyph.cat, y = b.glyph.cat; if x == .punctuation && y == .punctuation { return false }; if x == .number && y != .punctuation || y == .number && x != .punctuation { return false }
+            return a.scripts.isEmpty || b.scripts.isEmpty || !a.scripts.isDisjoint(with: b.scripts) }
         let A = reps(\.kernRight), B = reps(\.kernLeft); var key: [String: String] = [:], key2: [String: String] = [:]; for a in A { key[a.glyph.name] = a.key }; for b in B { key2[b.glyph.name] = b.key }
-        func ok(_ a: Glyph, _ b: Glyph) -> Bool { let u = { GlyphDB.isUpper($0) }, l = { GlyphDB.isLower($0) }; if l(a) && u(b) { return false }; if a.cat == .number && b.cat != .number && b.cat != .punctuation || b.cat == .number && a.cat != .number && a.cat != .punctuation { return false }; if let x = GlyphDB.script(a)?.tag, let y = GlyphDB.script(b)?.tag, a.cat == .letter, b.cat == .letter, x != y { return false }; return true }
-        var n = 0, pairs: [(String, String)] = []; for a in A { for b in B where ok(a.glyph, b.glyph) { if !replace, f.kerning[id]?[a.key]?[b.key] != nil || f.kern(a.glyph.name, b.glyph.name, master: id) != nil { continue }; pairs.append((a.glyph.name, b.glyph.name)) } }
+        var n = 0, pairs: [(String, String)] = []; for a in A { for b in B where ok(a, b) { if !replace, f.kerning[id]?[a.key]?[b.key] != nil || f.kern(a.glyph.name, b.glyph.name, master: id) != nil { continue }; pairs.append((a.glyph.name, b.glyph.name)) } }
         var clean = f; if replace { clean.kerning[id] = [:]; for (a, b) in o.models { if let k = f.kern(a, b, master: id) { clean.kerning[id, default: [:]][a, default: [:]][b] = k } } }; let keep = Set(o.models.map { "\($0.0) \($0.1)" })
         let v = values(clean, pairs: pairs, master: id, options: o); if replace { f.kerning[id] = clean.kerning[id] }
         for (a, b, k) in v where !keep.contains("\(a) \(b)") { f.kerning[id, default: [:]][key[a]!, default: [:]][key2[b]!] = k; n += 1 }; return n
     }
     /// Pairs whose outlines touch or nearly touch with the present kerning.
     public static func collisions(_ f: Font, master id: String, pairs: [(String, String)], minGap: Double = 0.03) -> [(String, String, Double)] {
-        guard let m = f.master(id) else { return [] }; let q = Measure(f, m); return pairs.compactMap { a, b in guard let x = q.sides(a), let y = q.sides(b) else { return nil }; let g = q.gap(x.r, y.l) + (q.f.kern(a, b, master: id) ?? 0); return g < minGap * m.xHeight ? (a, b, g) : nil } }
+        guard let m = f.master(id) else { return [] }; let q = Measure(f, m); return pairs.compactMap { a, b in guard let x = q.sides(a), let y = q.sides(b) else { return nil }; let g = q.gap(x.r, y.l) / q.k + (q.f.kern(a, b, master: id) ?? 0); return g < minGap * m.xHeight ? (a, b, g) : nil } }
     /// Letter pairs in running text, most frequent first.
     public static func pairs(in text: String, _ f: Font) -> [(String, String)] {
         var names: [UInt32: String] = [:]; for g in f.glyphs { for u in g.unicodes { names[u] = g.name } }; var n: [String: Int] = [:]; let u = Array(text.unicodeScalars); for (a, b) in zip(u, u.dropFirst()) { if let x = names[a.value], let y = names[b.value], a != " ", b != " " { n["\(x) \(y)", default: 0] += 1 } }

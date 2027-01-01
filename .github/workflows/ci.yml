@@ -43,6 +43,7 @@ jobs:
           for i in $(seq 120); do kill -0 $pid 2>/dev/null || break; sleep 1; done
           if kill -0 $pid 2>/dev/null; then echo "FAILED tour timed out" >> tour.log; sample $pid 2 -file hang.txt || true; kill -9 $pid; fi
           cp ~/Library/Logs/DiagnosticReports/XType*.ips . 2>/dev/null || true
+          dist/XType.app/Contents/Helpers/xtype export Oswald.ttf web --variable --woff2 --woff
           cat tour.log; test -f shots/18-dark.png; ! grep -q FAILED tour.log
       - if: always()
         uses: actions/upload-artifact@v4
@@ -50,6 +51,7 @@ jobs:
           name: app-${{ matrix.os }}
           path: |
             shots
+            web
             *.log
             *.ips
             hang.txt

@@ -80,6 +80,11 @@ final class ExportTests: XCTestCase {
 }
 
 final class AnalysisTests: XCTestCase {
+    func testDamagedFileIsExplained() {
+        XCTAssertThrowsError(try Font(data: Data("{\"glyphs\":[{}]}".utf8))) { XCTAssertTrue($0.localizedDescription.contains("damaged"), $0.localizedDescription) }
+        XCTAssertThrowsError(try Font(data: Data("nonsense".utf8))) { XCTAssertTrue($0.localizedDescription.contains("not a readable"), $0.localizedDescription) }
+    }
+    func testRescaleKeepsProportions() { var f = Font.starter(); let i = f.glyphIndex("o")!; f.glyphs[i].layers[0].paths = [Shapes.ellipse(Rect(50, 0, 550, 500))]; f.rescale(to: 2000); XCTAssertEqual(f.glyphs[i].layers[0].paths[0].bounds.x1, 1100, accuracy: 1); XCTAssertEqual(f.glyphs[i].layers[0].width, 1200); XCTAssertEqual(f.upm, 2000) }
     func testMarkFromMarkKeepsOwnAttachment() {
         var f = Font.starter(); var a = Glyph("dieresiscomb"), b = Glyph("dieresisbelowcomb"); let id = f.masters[0].id
         var l = Layer(master: id, width: 0); l.anchors = [Anchor("_top", 100, 500), Anchor("top", 100, 700)]; a.layers = [l]

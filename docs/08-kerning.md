@@ -19,7 +19,24 @@ XType measures the white between two shapes as the eye tends to weigh it: near p
 3. Enter them under **Models**, separated by spaces.
 4. Press **Group by Shape**, then **Kern All**.
 
-Pairs similar to a model take over its tightness. Without models, XType uses your spacing alone. Hand-made pairs stay unless **Replace existing pairs** is on. Model pairs always stay. **Ignore below** leaves out tiny values.
+Pairs similar to a model take over its tightness. Without models, XType uses your spacing alone. Hand-made pairs stay unless **Replace existing pairs** is on. Model pairs always stay. **Ignore below** leaves out tiny values, counted in thousandths of the em. **Strength** scales all results.
+
+### How good is it?
+
+The method was tuned on six open-source text fonts and checked on six others, against the kerning their designers made, for about 3,000 Latin pairs each:
+
+| Font | Correlation with the designer | Strong pairs in the right direction |
+|---|---|---|
+| Lato (tuned) | 0.87 | 99% |
+| Work Sans | 0.84 | 92% |
+| Source Serif 4 | 0.81 | 83% |
+| Raleway | 0.81 | 96% |
+| Oswald | 0.80 | 98% |
+| Inter (tuned) | 0.76 | 87% |
+| EB Garamond | 0.60 | 81% |
+| Crimson Text | 0.57 | 84% |
+
+Values differ from the designer's by 16–24 thousandths of the em on average for strong pairs, usually on the cautious side. Old-style serif faces and pairs with hyphens or quotes need the most correction. Use the result as a first draft.
 
 Run it once per master. **Suggest** gives a value for the current pair only.
 

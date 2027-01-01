@@ -380,7 +380,8 @@ enum GPOSImport {
                             let cur = Set(idx.map { right ? f.glyphs[$0].kernRight : f.glyphs[$0].kernLeft })
                             if cur.count == 1, let c = cur.first!, f.glyphs.filter({ (right ? $0.kernRight : $0.kernLeft) == c }).count == free.count { return ["@" + c] }
                             guard cur == [nil] else { return free.map { names[$0] } }
-                            let n = names[free.min()!] + (groupN > 0 && f.glyphs.contains { (right ? $0.kernRight : $0.kernLeft) == names[free.min()!] } ? ".\(groupN)" : ""); groupN += 1
+                            let lead = names[free.min { a, b in let x = f.glyph(names[a])?.unicodes.min() ?? .max, y = f.glyph(names[b])?.unicodes.min() ?? .max; return (x, a) < (y, b) }!]
+                            let n = lead + (groupN > 0 && f.glyphs.contains { (right ? $0.kernRight : $0.kernLeft) == lead } ? ".\(groupN)" : ""); groupN += 1
                             for i in idx { if right { f.glyphs[i].kernRight = n } else { f.glyphs[i].kernLeft = n } }
                             return ["@" + n]
                         }

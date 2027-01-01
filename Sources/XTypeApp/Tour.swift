@@ -20,7 +20,7 @@ import XTypeCore
                 ("08-spacing", 1.2, { outline(); m.line = m.names("AVAWAYTo"); m.cursor = 1; m.workspace = .spacing }),
                 ("09-features", 1, { m.edit("Update Features") { FeatureGenerator.update(&$0) }; m.workspace = .features }),
                 ("10-preview", 4, { m.workspace = .preview }), ("11-ladder", 1.5, { PreviewOptions.shared.spec.waterfall = true; PreviewOptions.shared.spec.dark = true }),
-                ("12-check", 3, { PreviewOptions.shared.spec.waterfall = false; PreviewOptions.shared.spec.dark = false; m.workspace = .check }), ("13-info", 1, { m.workspace = .info }),
+                ("12-check", 3, { PreviewOptions.shared.spec.waterfall = false; PreviewOptions.shared.spec.dark = false; m.workspace = .check }), ("12b-comfort", 1.5, { m.checkTab = 1 }), ("13-info", 1, { m.checkTab = 0; m.workspace = .info }), ("13b-axes", 1, { m.infoTab = "Axes" }), ("13c-instances", 1, { m.infoTab = "Instances" }),
                 ("14-scripts", 2, { m.workspace = .scripts; m.scriptText = (Scripts.shared.items.first { $0.name == "Kerning Report" }).flatMap { try? String(contentsOf: $0.url, encoding: .utf8) } ?? "print(font.names.length)"; Scripts.shared.runSource(m.scriptText, on: m) }),
                 ("15-filter", 1.2, { m.open(["a"]); m.editFilter = .offset }), ("16-export", 1.2, { m.editFilter = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { m.showExport = true } }),
                 ("17-add-glyphs", 1.5, { m.showExport = false; m.workspace = .glyphs; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { m.showAdd = true } }),
