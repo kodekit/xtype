@@ -5,10 +5,10 @@ import XTypeCore
 @MainActor enum Tour {
     static func run(_ dir: String) {
         let out = URL(fileURLWithPath: dir), env = ProcessInfo.processInfo.environment; try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        func log(_ s: String) { FileHandle.standardError.write(Data(("tour: " + s + "\n").utf8)) }
+        @Sendable func log(_ s: String) { FileHandle.standardError.write(Data(("tour: " + s + "\n").utf8)) }
         func open(_ done: @escaping @MainActor (FontDocument) -> Void) { if let p = env["XTYPE_FONT"] { NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: p), display: true) { d, _, e in if let d = d as? FontDocument { done(d) } else { log("FAILED open \(e?.localizedDescription ?? "")"); exit(1) } } } else { let d = FontDocument(); NSDocumentController.shared.addDocument(d); d.makeWindowControllers(); d.showWindows(); done(d) } }
         NSApp.activate(); open { d in let m = d.model, w = d.windowControllers[0].window!, o = ViewOptions.shared; w.setFrame(NSRect(x: 40, y: 40, width: 1360, height: 860), display: true)
-            func outline() { o.fill = true; o.nodes = true; o.comb = false; o.tension = false; o.masters = false; o.pixels = false; o.hints = false; o.paper = .system; m.layerID = nil; m.clearSelection() }
+            @MainActor func outline() { o.fill = true; o.nodes = true; o.comb = false; o.tension = false; o.masters = false; o.pixels = false; o.hints = false; o.paper = .system; m.layerID = nil; m.clearSelection() }
             var steps: [(String, Double, () -> Void)] = [
                 ("01-glyphs", 2, { m.picked = ["a", "b", "c"] }),
                 ("02-edit", 1, { outline(); m.open(m.names("Regular")); m.cursor = 2 }),
@@ -25,7 +25,7 @@ import XTypeCore
                 ("15-filter", 1.2, { m.open(["a"]); m.editFilter = .offset }), ("16-export", 1.2, { m.editFilter = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { m.showExport = true } }),
                 ("17-add-glyphs", 1.5, { m.showExport = false; m.workspace = .glyphs; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { m.showAdd = true } }),
                 ("18-dark", 1.2, { m.showAdd = false; NSApp.appearance = NSAppearance(named: .darkAqua); m.open(["a"]) })]
-            func next() { guard !steps.isEmpty else { selfTest(m, log); d.updateChangeCount(.changeCleared); exit(0) }; let s = steps.removeFirst(); s.2(); DispatchQueue.main.asyncAfter(deadline: .now() + s.1) { shot(w, out.appendingPathComponent(s.0 + ".png")); log(s.0 + (m.status.isEmpty ? "" : " — " + m.status)); next() } }
+            @MainActor func next() { guard !steps.isEmpty else { selfTest(m, log); d.updateChangeCount(.changeCleared); exit(0) }; let s = steps.removeFirst(); s.2(); DispatchQueue.main.asyncAfter(deadline: .now() + s.1) { shot(w, out.appendingPathComponent(s.0 + ".png")); log(s.0 + (m.status.isEmpty ? "" : " — " + m.status)); next() } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { next() } } }
     static func shot(_ w: NSWindow, _ u: URL) { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l\(w.windowNumber)", u.path]; try? p.run(); p.waitUntilExit() }
     /// Exercises undo and the tools through real events on the live canvas.
