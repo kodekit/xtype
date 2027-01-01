@@ -9,34 +9,48 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  mac:
+  test:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain
-        run: sw_vers; uname -m; swift --version
       - name: Tests
-        run: swift test 2>&1 | tee test.log | grep -E "error|Executed|failed|Fatal" ; test ${PIPESTATUS[0]} -eq 0
-      - name: App bundle
         run: |
-          if [ "${{ matrix.os }}" = macos-26 ]; then Scripts/bundle.sh; else Scripts/bundle.sh --native; fi
+          set -o pipefail
+          swift test 2>&1 | tee test.log | grep -E "error|Executed|failed|Fatal"
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Universal app
+        run: |
+          sw_vers; uname -m
+          Scripts/bundle.sh
           ditto -c -k --keepParent dist/XType.app XType.zip
       - name: Tour of the running app
         run: |
           curl -fsSL -o Oswald.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
-          XTYPE_TOUR="$PWD/shots" XTYPE_FONT="$PWD/Oswald.ttf" dist/XType.app/Contents/MacOS/XType 2>&1 | tee tour.log &
-          pid=$!; for i in $(seq 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done; pkill -x XType || true
+          XTYPE_TOUR="$PWD/shots" XTYPE_FONT="$PWD/Oswald.ttf" dist/XType.app/Contents/MacOS/XType > tour.log 2>&1 & pid=$!
+          for i in $(seq 120); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then echo "FAILED tour timed out" >> tour.log; sample $pid 2 -file hang.txt || true; kill -9 $pid; fi
+          cp ~/Library/Logs/DiagnosticReports/XType*.ips . 2>/dev/null || true
           cat tour.log; test -f shots/18-dark.png; ! grep -q FAILED tour.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: results-${{ matrix.os }}
+          name: app-${{ matrix.os }}
           path: |
             shots
             *.log
+            *.ips
+            hang.txt
             XType.zip

@@ -1,5 +1,7 @@
+#!/usr/bin/env python3
+# usage: features.py font.xtype   (needs .build/release/xtype)
 # Same feature file through feaLib and XType; compare shaping of every test string with HarfBuzz.
-import json,subprocess,itertools,sys
+import json,subprocess,itertools,sys,os,tempfile
 from fontTools.ttLib import TTFont
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 import uharfbuzz as hb
@@ -23,13 +25,14 @@ feature mark { lookup m1 { pos base [a e o] <anchor 250 510> mark @T <anchor 240
 feature mkmk { lookup mm { lookupflag UseMarkFilteringSet @T; pos mark acute <anchor 125 650> mark @T; } mm; } mkmk;
 feature curs { pos cursive s <anchor 0 10> <anchor 300 60>; pos cursive t <anchor 5 5> <anchor 200 90>; } curs;
 '''
-f=json.load(open('int.xtype')); f['kerning']={}; f['features']=[]; f['prefix']=FEA.replace('dflt; languagesystem latn TRK;\n','dflt; languagesystem latn TRK;\n'); f['classes']=[]
+ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); src=os.path.abspath(sys.argv[1]); os.chdir(tempfile.mkdtemp())
+f=json.load(open(src)); f['kerning']={}; f['features']=[]; f['prefix']=FEA.replace('dflt; languagesystem latn TRK;\n','dflt; languagesystem latn TRK;\n'); f['classes']=[]
 ren={'FB01':'fi','FB02':'fl'}
 for g in f['glyphs']:
     if g['name'] in ('zcaron','zacute'): g['unicodes']=[['FB01'],['FB02']][g['name']=='zacute']; g['name']={'zcaron':'fi','zacute':'fl'}[g['name']]
     if g['name'] in('acute','grave','cedilla'): g['category']='mark'
     for l in g['layers']: l.pop('anchors',None)
-json.dump(f,open('feat.xtype','w')); subprocess.run(['/home/user/xtype/.build/release/xtype','export','feat.xtype','feat','--no-hint'],check=True)
+json.dump(f,open('feat.xtype','w')); subprocess.run([ROOT+'/.build/release/xtype','export','feat.xtype','feat','--no-hint'],check=True)
 import glob; mine=glob.glob('feat/*.ttf')[0]; t=TTFont(mine)
 for k in('GSUB','GPOS','GDEF'):
     if k in t: del t[k]

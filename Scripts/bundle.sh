@@ -3,9 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 archs=(--arch arm64 --arch x86_64); [[ "${1:-}" == "--native" ]] && archs=()
-swift build -c release "${archs[@]}" --product XTypeApp
-swift build -c release "${archs[@]}" --product xtype
-bin=$(swift build -c release "${archs[@]}" --show-bin-path)
+swift build -c release ${archs[@]+"${archs[@]}"} --product XTypeApp
+swift build -c release ${archs[@]+"${archs[@]}"} --product xtype
+bin=$(swift build -c release ${archs[@]+"${archs[@]}"} --show-bin-path)
 app=dist/XType.app; rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers"
 cp "$bin/XTypeApp" "$app/Contents/MacOS/XType"; cp "$bin/xtype" "$app/Contents/Helpers/xtype"
 cp -R Resources/Scripts docs "$app/Contents/Resources/"; cp Resources/Info.plist "$app/Contents/Info.plist"
