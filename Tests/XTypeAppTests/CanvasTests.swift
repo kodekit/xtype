@@ -4,11 +4,11 @@ import XTypeCore
 
 /// Drives the canvas with real mouse and key events.
 @MainActor final class CanvasTests: XCTestCase {
-    private var m: FontModel!, c: CanvasView!, w: NSWindow!
+    private var m: FontModel!, c: CanvasView!, w: NSWindow!, u: UndoManager!
     override func setUp() async throws { await MainActor.run {
         var f = XTypeCore.Font.starter(); let i = f.glyphIndex("o")!; f.glyphs[i].layers[0].paths = [Shapes.rect(XTypeCore.Rect(100, 0, 500, 400))]
         let n = f.glyphIndex("n")!; f.glyphs[n].layers[0].paths = [Shapes.ellipse(XTypeCore.Rect(50, 0, 550, 500))]
-        m = FontModel(f); m.undo = UndoManager(); m.undo?.groupsByEvent = false; m.open(["a"]); ViewOptions.shared.snap = false
+        m = FontModel(f); u = UndoManager(); u.groupsByEvent = false; m.undo = u; m.open(["a"]); ViewOptions.shared.snap = false
         w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered, defer: false); w.isReleasedWhenClosed = false
         c = CanvasView(frame: NSRect(x: 0, y: 0, width: 900, height: 700)); c.model = m; c.onTool = { [weak self] in self?.m.tool = $0 }; w.contentView = c; c.fit() } }
     override func tearDown() async throws { await MainActor.run { ViewOptions.shared.snap = true; w.close() } }
@@ -28,7 +28,7 @@ import XTypeCore
     func testShapeTools() { for (t, n) in [(Tool.rect, 4), (.oval, 12), (.polygon, 6)] { m.open(["a"]); let k = paths.count; m.tool = t; drag([Pt(100, 100), Pt(300, 300), Pt(400, 500)]); XCTAssertEqual(paths.count, k + 1, t.rawValue); XCTAssertEqual(paths.last!.nodes.count, n, t.rawValue); XCTAssertEqual(m.tool, .select) } }
     func testPencilFitsCircle() { m.tool = .pencil; drag((0...90).map { let a = Double($0) * .pi / 45; return Pt(300 + 200 * cos(a), 300 + 200 * sin(a)) }); XCTAssertEqual(paths.count, 1); XCTAssertTrue(paths[0].closed); XCTAssertLessThan(paths[0].nodes.count, 30); XCTAssertEqual(paths[0].area, .pi * 40_000, accuracy: 2500) }
     func testKnifeCutsInTwo() { m.open(["o"]); m.tool = .knife; drag([Pt(50, 200), Pt(300, 200), Pt(550, 200)]); XCTAssertEqual(paths.count, 2); XCTAssertEqual(paths.map { abs($0.area) }.reduce(0, +), 160_000, accuracy: 500) }
-    func testKeysTabReturnAndTools() { m.open(["o"]); key("\t", 48); XCTAssertEqual(m.nodes.count, 1); key("\r", 36); XCTAssertTrue(paths[0].nodes[m.nodes.first!.node].smooth); key("p", 35); XCTAssertEqual(m.tool, .pen); key("v", 9); XCTAssertEqual(m.tool, .select) }
+    func testKeysTabReturnAndTools() { m.open(["n"]); key("\t", 48); XCTAssertEqual(m.nodes.count, 1); XCTAssertTrue(paths[0].nodes[m.nodes.first!.node].smooth); key("\r", 36); XCTAssertFalse(paths[0].nodes[m.nodes.first!.node].smooth); key("p", 35); XCTAssertEqual(m.tool, .pen); key("v", 9); XCTAssertEqual(m.tool, .select) }
     func testTypingAndKerningInSpacing() { c.spacing = true; m.setText("n"); m.cursor = 0; key("o", 31); XCTAssertEqual(m.line, ["n", "o"]); key(String(UnicodeScalar(NSLeftArrowFunctionKey)!), 123, [.option, .shift]); XCTAssertEqual(m.font.kern("n", "o", master: m.masterID), -10); let width = m.layer!.width; key(String(UnicodeScalar(NSRightArrowFunctionKey)!), 124, .control); XCTAssertEqual(m.layer!.width, width + 1) }
     func testCopyPaste() { m.open(["o"]); c.selectAll(nil); c.copy(nil); m.open(["a"]); step { c.paste(nil) }; XCTAssertEqual(paths.count, 1); XCTAssertEqual(paths[0].bounds, XTypeCore.Rect(100, 0, 500, 400)) }
     func testEveryOverlayDraws() throws { m.open(["n"]); let o = ViewOptions.shared, k: [ReferenceWritableKeyPath<ViewOptions, Bool>] = [\.comb, \.tension, \.masters, \.coords, \.hints, \.pixels, \.order], old = k.map { o[keyPath: $0] }; defer { for (a, b) in zip(k, old) { o[keyPath: a] = b } }; m.step0 { $0.hints = [Hint(.hstem, 0, 60)]; $0.guides = [Guide(x: 0, y: 200, angle: 30)]; $0.anchors = [Anchor("top", 300, 500)]; $0.paths[0].stroke = nil }
