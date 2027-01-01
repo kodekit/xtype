@@ -60,6 +60,12 @@ public final class Compiler {
         font.buildIndex(); tags = f.axes.map(\.tag); model = try font.masterModel()
     }
 
+    /// Runs only the feature compiler; returns its warnings or throws the first error.
+    static func checkFeatures(_ f: Font) throws -> [String] {
+        let c = try Compiler(f, ExportOptions(), nil, f.axes.count > 0 && f.masters.count > 1); try c.collect()
+        let fea = FeatureCompiler(font: c.font, order: c.gs.map(\.name), production: c.gs, store: VarStoreBuilder(axes: c.tags), model: c.model, variable: c.variable); fea.nameSink = { _ in 256 }
+        do { try fea.compile(FeatureGenerator.fullSource(c.font)) } catch let e as FeaError { throw FontError("Feature code, line \(e.line): \(e.message)") }; return fea.warnings
+    }
     /// Default master index within `model` order → source index.
     func def(_ g: G) -> Int { g.model.order[0] }
 

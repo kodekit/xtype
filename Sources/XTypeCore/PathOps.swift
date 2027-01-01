@@ -411,6 +411,18 @@ public enum PathOps {
 }
 
 /// Small deterministic generator so filters give the same result every time.
+public extension PathOps {
+    /// Cuts the closed contours crossed by the line a–b into separate shapes.
+    static func knife(_ paths: [Path], _ a: Pt, _ b: Pt) -> [Path] {
+        guard a.dist(b) > 1 else { return paths }; let cut = Seg(a, b)
+        let hit = paths.indices.filter { i in paths[i].closed && paths[i].stroke == nil && paths[i].segs.reduce(0) { $0 + intersections($1, cut).count } >= 2 }; guard !hit.isEmpty else { return paths }
+        let group = hit.map { paths[$0] }, d = (b - a).unit, n = d.left, far = 20000.0, mid = a.lerp(b, 0.5)
+        func half(_ s: Double) -> Path { var p = Path([mid - d * far, mid + d * far, mid + d * far + n * (far * s), mid - d * far + n * (far * s)].map { Node($0) }); if p.area < 0 { p.reverse() }; return p }
+        let parts = Boolean.apply(.intersect, group, [half(1)]) + Boolean.apply(.intersect, group, [half(-1)])
+        return paths.indices.filter { !hit.contains($0) }.map { paths[$0] } + parts
+    }
+}
+
 public struct SplitMix: Sendable {
     var s: UInt64
     public init(_ seed: UInt64) { s = seed }

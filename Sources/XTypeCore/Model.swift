@@ -466,7 +466,7 @@ public struct Font: Hashable, Sendable {
     public var params: [String: String] = [:]
     /// Arbitrary script/plugin storage.
     public var userData: [String: String] = [:]
-    var index: [String: Int]?
+    public internal(set) var index: [String: Int]?
 
     public init() {}
     public static func == (a: Font, b: Font) -> Bool {
@@ -485,6 +485,10 @@ public struct Font: Hashable, Sendable {
         if let index { return index[name] }
         return glyphs.firstIndex { $0.name == name }
     }
+    /// Restores a name index saved before a change that kept all names.
+    public mutating func restoreIndex(_ i: [String: Int]?) { index = i }
+    /// Replaces one layer and keeps the name index, so dragging stays fast in large fonts.
+    public mutating func setLayer(_ g: Int, _ l: Int, _ layer: Layer) { let i = index; glyphs[g].layers[l] = layer; index = i }
     public func glyph(_ name: String) -> Glyph? { glyphIndex(name).map { glyphs[$0] } }
     public func glyph(unicode u: UInt32) -> Glyph? { glyphs.first { $0.unicodes.contains(u) } }
     public func master(_ id: String) -> Master? { masters.first { $0.id == id } }

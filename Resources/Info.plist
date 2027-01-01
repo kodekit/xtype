@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>XType</string><key>CFBundleDisplayName</key><string>XType</string>
+<key>CFBundleIdentifier</key><string>com.xtype.app</string><key>CFBundleExecutable</key><string>XType</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0</string><key>CFBundleVersion</key><string>0</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string><key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string><key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
+<key>NSPrincipalClass</key><string>NSApplication</string><key>NSHighResolutionCapable</key><true/><key>NSSupportsAutomaticTermination</key><true/><key>NSSupportsSuddenTermination</key><false/>
+<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>com.xtype.font</string><key>UTTypeDescription</key><string>XType Font</string><key>UTTypeConformsTo</key><array><string>public.json</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>xtype</string></array></dict></dict></array>
+<key>CFBundleDocumentTypes</key><array>
+<dict><key>CFBundleTypeName</key><string>XType Font</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array><string>com.xtype.font</string></array><key>NSDocumentClass</key><string>XTypeApp.FontDocument</string></dict>
+<dict><key>CFBundleTypeName</key><string>Font Source or Font File</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>CFBundleTypeExtensions</key><array><string>ufo</string><string>designspace</string><string>glyphs</string><string>glyphspackage</string><string>otf</string><string>ttf</string><string>ttc</string><string>woff</string><string>woff2</string></array><key>NSDocumentClass</key><string>XTypeApp.FontDocument</string></dict>
+</array></dict></plist>

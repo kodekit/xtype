@@ -18,12 +18,13 @@ final class FeatureCompiler {
     private var active: [[String]] = [], preScript: [Lookup] = [], scriptDflt: [String: [Lookup]] = [:], curScript: String?, aaltRefs: [String] = [], aaltOwn: [Int: [Int]] = [:]
     private var gdefClasses: [Int: Int]?, attachClasses: [[Int]] = [], carets: [Int: [Int]] = [:], tableNames = Set<String>()
     private let evalAxes: [Axis], evalLoc: [String: Double]
+    private var models: [[[String: Double]]: VariationModel] = [:], helper = Font()
 
     init(font: Font, order: [String], production: [Compiler.G], store: VarStoreBuilder, model: VariationModel, variable: Bool) {
         self.font = font; self.order = order; self.store = store; self.model = model; self.variable = variable
         glyphs = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         func dec<T: Decodable>(_ k: String, _ d: T) -> T { font.params[k].flatMap { try? JSONDecoder().decode(T.self, from: Data($0.utf8)) } ?? d }
-        evalAxes = font.axes.isEmpty ? dec("_axes", []) : font.axes; evalLoc = dec("_location", [:])
+        evalAxes = font.axes.isEmpty ? dec("_axes", []) : font.axes; evalLoc = dec("_location", [:]); helper.axes = evalAxes
     }
 
     // MARK: Lexer
@@ -134,8 +135,8 @@ final class FeatureCompiler {
                 }
                 locs.append(l); vals.append(v)
             }
-            var helper = font; helper.axes = evalAxes
-            let m: VariationModel; do { m = try VariationModel(locs.map { helper.normalize(user: $0) }, axisOrder: evalAxes.map(\.tag)) } catch { throw fail("variable value: \(error.localizedDescription)") }
+            let m: VariationModel
+            do { if let c = models[locs] { m = c } else { m = try VariationModel(locs.map { helper.normalize(user: $0) }, axisOrder: evalAxes.map(\.tag)); models[locs] = m } } catch { throw fail("variable value: \(error.localizedDescription)") }
             if !variable { return VarVal(v: Int(m.interpolate(vals, at: helper.normalize(user: evalLoc)).rounded())) }
             let d = m.deltas(vals, rounded: true); return VarVal(v: Int(d[0]), idx: store.add(m, d).map { [$0.outer, $0.inner] })
         }

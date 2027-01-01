@@ -12,7 +12,7 @@ var targets: [Target] = [
     .testTarget(name: "XTypeCoreTests", dependencies: ["XTypeCore"]),
 ]
 #if os(macOS)
-products.append(.executable(name: "XType", targets: ["XTypeApp"]))
+products.append(.executable(name: "XTypeApp", targets: ["XTypeApp"]))
 targets.append(.executableTarget(name: "XTypeApp", dependencies: ["XTypeCore"]))
 targets.append(.testTarget(name: "XTypeAppTests", dependencies: ["XTypeApp", "XTypeCore"]))
 #endif

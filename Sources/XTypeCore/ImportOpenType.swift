@@ -202,7 +202,7 @@ struct GlyfSource {
         var comps: [(Int, Affine)] = []
         var paths: [Path] {
             var out: [Path] = [], s = 0
-            for e in g.ends { if e >= s { let c = (s...e).map { (pts[$0], g.points[$0].on) }; if let p = Raw.contour(c) { out.append(p) } }; s = e + 1 }
+            for e in g.ends { if e >= s { let c = (s...e).map { (pts[$0], g.points[$0].on) }; if var p = Raw.contour(c) { p.reverse(); out.append(p) } }; s = e + 1 }
             return out
         }
         var components: [(Int, Affine)] { comps.enumerated().map { i, c in var m = c.1; m.e = pts[i].x; m.f = pts[i].y; return (c.0, m) } }

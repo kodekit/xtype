@@ -158,6 +158,15 @@ extension Font {
         }
         return Array(Set(bad)).sorted()
     }
+    /// Scales every measurement to a new em size.
+    public mutating func rescale(to v: Double) {
+        let k = v / upm; guard k.isFinite, k > 0, k != 1 else { return }; func r(_ x: Double) -> Double { grid > 0 ? (x * k / grid).rounded() * grid : x * k }; let m = Affine.scale(k, k)
+        for g in glyphs.indices { for l in glyphs[g].layers.indices { var x = glyphs[g].layers[l]; for p in x.paths.indices { x.paths[p].transform(m); x.paths[p].stroke?.width *= k; for n in x.paths[p].nodes.indices { x.paths[p].nodes[n].radius *= k; x.paths[p].nodes[n].width = x.paths[p].nodes[n].width.map { $0 * k } } }; x.paths = PathOps.round(x.paths, grid: grid)
+            for c in x.components.indices { x.components[c].m.e = r(x.components[c].m.e); x.components[c].m.f = r(x.components[c].m.f) }; for a in x.anchors.indices { x.anchors[a].pt = Pt(r(x.anchors[a].x), r(x.anchors[a].y)) }; for a in x.guides.indices { x.guides[a].x *= k; x.guides[a].y *= k }; for a in x.hints.indices { x.hints[a].pos = r(x.hints[a].pos); if x.hints[a].width != -20, x.hints[a].width != -21 { x.hints[a].width = r(x.hints[a].width) } }; for p in x.background.indices { x.background[p].transform(m) }; x.width = r(x.width); x.vertWidth = x.vertWidth.map(r); x.vertOrigin = x.vertOrigin.map(r); glyphs[g].layers[l] = x } }
+        for i in masters.indices { masters[i].ascender = r(masters[i].ascender); masters[i].capHeight = r(masters[i].capHeight); masters[i].xHeight = r(masters[i].xHeight); masters[i].descender = r(masters[i].descender); masters[i].zones = masters[i].zones.map { Zone(r($0.pos), r($0.size)) }; masters[i].hStems = masters[i].hStems.map(r); masters[i].vStems = masters[i].vStems.map(r); for a in masters[i].guides.indices { masters[i].guides[a].x *= k; masters[i].guides[a].y *= k } }
+        for (id, t) in kerning { kerning[id] = t.mapValues { $0.mapValues(r) } }
+        for p in ["typoAscender", "typoDescender", "typoLineGap", "hheaAscender", "hheaDescender", "hheaLineGap", "winAscent", "winDescent", "underlinePosition", "underlineThickness"] { if let x = params[p].flatMap(Double.init) { params[p] = fmt(r(x)) } }; upm = v
+    }
     /// Kerning between two glyphs: exceptions first, then groups.
     public func kern(_ a: String, _ b: String, master id: String) -> Double? {
         guard let k = kerning[id] else { return nil }

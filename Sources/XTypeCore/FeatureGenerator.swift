@@ -38,7 +38,10 @@ public enum FeatureGenerator {
             if t == "smcp", let r = f.glyph(root), GlyphDB.isUpper(r) { // A.sc serves c2sc directly and smcp through its lowercase
                 by["c2sc", default: []].append((root, g.name))
                 if let u = r.unicodes.first, let l = Unicode.Scalar(u)?.properties.lowercaseMapping.unicodeScalars.first, let lg = f.glyph(unicode: l.value), have.contains(lg.name), !have.contains(lg.name + "." + last) { by["smcp", default: []].append((lg.name, g.name)) }
-            } else { by[t, default: []].append((root, g.name)) }
+            } else {
+                by[t, default: []].append((root, g.name))
+                if t == "smcp", let r = f.glyph(root), let u = r.unicodes.first, let c = Unicode.Scalar(u)?.properties.uppercaseMapping.unicodeScalars, c.count == 1, c.first!.value != u, let ug = f.glyph(unicode: c.first!.value), have.contains(ug.name), !have.contains(ug.name + ".sc"), !have.contains(ug.name + ".c2sc") { by["c2sc", default: []].append((ug.name, g.name)) }
+            }
         }
         let lines: ([(String, String)]) -> String = { $0.map { "sub \($0.0) by \($0.1);" }.joined(separator: "\n") }
         // ccmp: dotless forms under top accents
