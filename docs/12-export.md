@@ -27,7 +27,7 @@ Set these in **Font Info › Parameters**.
 | `typoAscender`, `typoDescender`, `typoLineGap` | Typographic line metrics | Master values, 0 |
 | `hheaAscender`, `hheaDescender`, `hheaLineGap` | Line metrics on macOS | Same as typographic |
 | `winAscent`, `winDescent` | Clipping area on Windows | Largest outline |
-| `useTypoMetrics` | `1` or `0`: tell Windows to use typographic metrics | See Font Info |
+| `useTypoMetrics` | `1` or `0`: tell Windows to use typographic metrics | 1 |
 | `underlinePosition`, `underlineThickness` | Underline | −10% and 5% of em |
 | `strikeoutPosition`, `strikeoutSize` | Strikethrough | From x-height |
 | `fsType` | Embedding permission bits | 0, installable |

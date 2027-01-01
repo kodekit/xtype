@@ -17,9 +17,9 @@ Supported:
 - Glyph classes, ranges, mark classes, value records, named lookups, `lookupflag` with mark filtering sets
 - `languagesystem`, `script`, `language`, `exclude_dflt`, `useExtension`, `subtable`
 - `aalt`, feature names for `ssXX`, parameters for `cvXX`
-- Tables `GDEF`, `head`, `hhea`, `name`, `OS/2` and `vhea`
+- `table GDEF` with glyph classes and ligature carets
 - Variable values such as `(wght=400:-40 wght=700:-60)`
 
-Not supported: `include()`. Paste the code instead.
+Not supported: `include()` stops with an error; paste the code instead. Other `table` blocks, such as `OS/2` or `name`, are skipped with a warning. Use Font Info for those values.
 
 Stylistic sets can have a name that apps show in their menus.

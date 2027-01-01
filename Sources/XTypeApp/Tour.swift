@@ -32,5 +32,5 @@ import XTypeCore
     static func selfTest(_ m: FontModel, _ log: (String) -> Void) {
         func check(_ n: String, _ ok: Bool) { log((ok ? "ok " : "FAILED ") + n) }
         let n = m.layer?.paths.count ?? 0; m.editLayer("Test") { $0.paths.append(Shapes.rect(Rect(0, 0, 100, 100))) }; check("edit adds a path", m.layer?.paths.count == n + 1); m.undo?.undo(); check("undo restores", m.layer?.paths.count == n); m.undo?.redo(); check("redo repeats", m.layer?.paths.count == n + 1); m.undo?.undo()
-        check("preview compiled", PreviewOptions.shared.store.font != nil); check("script ran", Scripts.shared.output.contains("Finished")) }
+        check("preview compiled", PreviewOptions.shared.store.font != nil); check("inspector returns", InspectorProbe.shown); check("script ran", Scripts.shared.output.contains("Finished")) }
 }

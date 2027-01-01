@@ -6,7 +6,7 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView { Sidebar(model: model).navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260) } detail: {
             VStack(spacing: 0) { content.frame(maxWidth: .infinity, maxHeight: .infinity); StatusBar(model: model, cell: $cell) }
-                .inspector(isPresented: Binding(get: { inspector && hasInspector }, set: { if hasInspector { inspector = $0 } })) { InspectorPane(model: model).inspectorColumnWidth(min: 240, ideal: 270, max: 360) }
+                .inspector(isPresented: Binding(get: { inspector && hasInspector }, set: { _ in })) { InspectorPane(model: model).inspectorColumnWidth(min: 240, ideal: 270, max: 360) }
         }
         .toolbar { ToolbarItemGroup(placement: .primaryAction) {
             if model.font.masters.count > 1 { Picker("Master", selection: $model.masterID) { ForEach(model.font.masters) { Text($0.name).tag($0.id) } }.pickerStyle(.menu).help("Master shown in the editor") }
@@ -76,9 +76,11 @@ struct Group0<C: View>: View { let title: String; @ViewBuilder let content: C; v
 
 struct InspectorPane: View {
     @Bindable var model: FontModel
-    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 0) { switch model.workspace { case .glyphs: GridInspector(model: model); case .edit: EditInspector(model: model); case .spacing: SpacingInspector(model: model); case .preview: PreviewInspector(model: model); default: EmptyView() } }.padding(.horizontal, 14).controlSize(.small) } }
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 0) { switch model.workspace { case .glyphs: GridInspector(model: model); case .edit: EditInspector(model: model); case .spacing: SpacingInspector(model: model); case .preview: PreviewInspector(model: model); default: EmptyView() } }.padding(.horizontal, 14).controlSize(.small) }.onAppear { InspectorProbe.shown = true }.onDisappear { InspectorProbe.shown = false } }
 }
 
+/// Lets the tour confirm that the inspector is really on screen.
+@MainActor enum InspectorProbe { static var shown = false }
 struct GridInspector: View {
     let model: FontModel
     private func all(_ k: (Glyph) -> String?) -> String { let v = Set(model.targets.compactMap { model.font.glyph($0) }.map { k($0) ?? "" }); return v.count == 1 ? v.first! : "" }
