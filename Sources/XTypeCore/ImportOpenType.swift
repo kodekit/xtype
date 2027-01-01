@@ -393,10 +393,16 @@ enum GPOSImport {
                     done.insert([at]); _ = try q.u16(); let mc = try coverage(try g.at(at + (try q.u16()))), bc = try coverage(try g.at(at + (try q.u16()))), nc = try q.u16(), ma = at + (try q.u16()), ba = at + (try q.u16())
                     var m = try g.at(ma); _ = try m.u16(); let n0 = markN; markN += nc; var cn: [Int: String] = [:]
                     var marks: [(Int, Int, Int)] = []; for x in mc { let c = try m.u16(), o = try m.u16(); if x < names.count { marks.append((x, c, o)) } }
-                    // A class is named after its first standard mark; two classes never share a name.
-                    for c in Set(marks.map(\.1)).sorted() { var n = marks.lazy.filter { $0.1 == c }.compactMap { anchorName(names[$0.0]) }.first ?? "mark\(n0 + c)"; while cn.values.contains(n) { n += "Alt" }; cn[c] = n }
-                    for (x, c, o) in marks { anchors[x, default: [:]]["_" + cn[c]!] = try anchor(ma + o) }
-                    var b = try g.at(ba); _ = try b.u16(); for x in bc { for c in 0..<nc { let o = try b.u16(); if o != 0, x < names.count, let n = cn[c] { anchors[x, default: [:]][n] = try anchor(ba + o) } } }
+                    var marksAt: [(Int, Int, [Pt])] = [], basesAt: [(Int, Int, [Pt])] = []
+                    for (x, c, o) in marks { marksAt.append((x, c, try anchor(ma + o))) }
+                    var b = try g.at(ba); _ = try b.u16(); for x in bc { for c in 0..<nc { let o = try b.u16(); if o != 0, x < names.count { basesAt.append((x, c, try anchor(ba + o))) } } }
+                    // A class is named after its first standard mark. Lookups share a name only where all positions agree.
+                    for c in Set(marks.map(\.1)).sorted() {
+                        let mine = marksAt.filter { $0.1 == c }, bases = basesAt.filter { $0.1 == c }
+                        func clash(_ n: String) -> Bool { cn.values.contains(n) || mine.contains { (anchors[$0.0]?["_" + n] ?? $0.2) != $0.2 } || bases.contains { (anchors[$0.0]?[n] ?? $0.2) != $0.2 } }
+                        var n = mine.lazy.compactMap { anchorName(names[$0.0]) }.first ?? "mark\(n0 + c)"; while clash(n) { n += "Alt" }; cn[c] = n
+                        for x in mine { anchors[x.0, default: [:]]["_" + n] = x.2 }; for x in bases { anchors[x.0, default: [:]][n] = x.2 }
+                    }
                 }
             }
         }

@@ -53,6 +53,8 @@ extension Font {
                 }
             }
         }
+        // A mark built from another mark (dieresis below from dieresis) attaches only through its own "_" anchors.
+        if layer.anchors.contains(where: { $0.name.hasPrefix("_") }) { out.removeAll { $0.name.hasPrefix("_") } }
         for a in layer.anchors { out.removeAll { $0.name == a.name }; out.append(a) }
         return out
     }

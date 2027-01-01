@@ -80,6 +80,12 @@ final class ExportTests: XCTestCase {
 }
 
 final class AnalysisTests: XCTestCase {
+    func testMarkFromMarkKeepsOwnAttachment() {
+        var f = Font.starter(); var a = Glyph("dieresiscomb"), b = Glyph("dieresisbelowcomb"); let id = f.masters[0].id
+        var l = Layer(master: id, width: 0); l.anchors = [Anchor("_top", 100, 500), Anchor("top", 100, 700)]; a.layers = [l]
+        var k = Layer(master: id, width: 0); k.components = [Component("dieresiscomb", .translate(0, -600))]; k.anchors = [Anchor("_bottom", 100, 0)]; b.layers = [k]
+        f.glyphs += [a, b]; XCTAssertEqual(Set(f.anchors(k, at: [:]).map(\.name)), ["_bottom", "top"])
+    }
     func issues(_ p: [Path]) -> Set<String> { Set(Lint.outline(p, master: sample().masters[0], upm: 1000, grid: 1).map(\.check)) }
     func testCleanShapes() { XCTAssertEqual(issues([Shapes.ellipse(Rect(0, -12, 400, 512)), box(0, 0, 100, 500)]).subtracting(["fractional"]), []) }
     func testLintFinds() {
