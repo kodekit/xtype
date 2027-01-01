@@ -15,7 +15,7 @@ final class CanvasView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override var isOpaque: Bool { true }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeInKeyWindow, .mouseMoved, .cursorUpdate, .inVisibleRect], owner: self)); window?.makeFirstResponder(self); DispatchQueue.main.async { [weak self] in self?.fit() } }
-    private func v(_ p: Pt) -> CGPoint { CGPoint(x: origin.x + p.x * scale, y: origin.y + p.y * scale) }
+    func v(_ p: Pt) -> CGPoint { CGPoint(x: origin.x + p.x * scale, y: origin.y + p.y * scale) }
     private func g(_ p: CGPoint) -> Pt { Pt(Double((p.x - origin.x) / scale), Double((p.y - origin.y) / scale)) }
     private func at(_ e: NSEvent) -> Pt { g(convert(e.locationInWindow, from: nil)) }
     private var tol: Double { Double(7 / scale) }
