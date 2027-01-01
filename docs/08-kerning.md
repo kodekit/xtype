@@ -36,6 +36,8 @@ The method was tuned on six open-source text fonts and checked on six others, ag
 | EB Garamond | 0.60 | 81% |
 | Crimson Text | 0.57 | 84% |
 
+The other tuned fonts reached 0.76 (Playfair Display), 0.63 (Alegreya), 0.53 (Montserrat) and 0.52 (Bitter).
+
 Values differ from the designer's by 16–24 thousandths of the em on average for strong pairs, usually on the cautious side. Old-style serif faces and pairs with hyphens or quotes need the most correction. Use the result as a first draft.
 
 Run it once per master. **Suggest** gives a value for the current pair only.
