@@ -60,6 +60,8 @@ public final class Compiler {
         font.buildIndex(); tags = f.axes.map(\.tag); model = try font.masterModel()
     }
 
+    /// Names come from the document, so path separators and control characters are removed.
+    static func safeFile(_ s: String) -> String { var t = String(s.unicodeScalars.filter { $0.value > 31 && !"/\\:".unicodeScalars.contains($0) }.map(Character.init)); while t.hasPrefix(".") { t.removeFirst() }; return t.isEmpty ? "Font" : String(t.prefix(200)) }
     /// Runs only the feature compiler; returns its warnings or throws the first error.
     static func checkFeatures(_ f: Font) throws -> [String] {
         let c = try Compiler(f, ExportOptions(), nil, f.axes.count > 0 && f.masters.count > 1); try c.collect()
@@ -138,7 +140,7 @@ public final class Compiler {
         t["name"] = nameTable()
         let data = SFNT.pack(t, cff: opt.outline == .cff)
         let file = instance?.params["fileName"] ?? (variable ? "\(family.replacingOccurrences(of: " ", with: ""))[\(tags.joined(separator: ","))]" : psName(family, style))
-        return CompiledFont(data: Data(data), fileName: file + (opt.outline == .cff ? ".otf" : ".ttf"), warnings: warnings, glyphOrder: gs.map(\.name))
+        return CompiledFont(data: Data(data), fileName: Self.safeFile(file) + (opt.outline == .cff ? ".otf" : ".ttf"), warnings: warnings, glyphOrder: gs.map(\.name))
     }
 
     // MARK: Glyph collection

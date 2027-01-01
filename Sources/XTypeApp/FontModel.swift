@@ -16,10 +16,10 @@ struct Ref: Hashable { var path: Int, node: Int }
     static let shared = ViewOptions()
     private static func get(_ k: String, _ d: Bool) -> Bool { UserDefaults.standard.object(forKey: "view." + k) as? Bool ?? d }
     private func put(_ k: String, _ v: Bool) { UserDefaults.standard.set(v, forKey: "view." + k) }
-    var fill = get("fill", true) { didSet { put("fill", fill) } }, nodes = get("nodes", true) { didSet { put("nodes", nodes) } }, metrics = get("metrics", true) { didSet { put("metrics", metrics) } }
-    var comb = get("comb", false) { didSet { put("comb", comb) } }, tension = get("tension", false) { didSet { put("tension", tension) } }, lint = get("lint", true) { didSet { put("lint", lint) } }
-    var background = get("background", true) { didSet { put("background", background) } }, masters = get("masters", false) { didSet { put("masters", masters) } }, coords = get("coords", false) { didSet { put("coords", coords) } }
-    var hints = get("hints", false) { didSet { put("hints", hints) } }, pixels = get("pixels", false) { didSet { put("pixels", pixels) } }, grid = get("grid", true) { didSet { put("grid", grid) } }, snap = get("snap", true) { didSet { put("snap", snap) } }
+    var fill = get("fill", true) { didSet { put("fill", fill) } }; var nodes = get("nodes", true) { didSet { put("nodes", nodes) } }; var metrics = get("metrics", true) { didSet { put("metrics", metrics) } }
+    var comb = get("comb", false) { didSet { put("comb", comb) } }; var tension = get("tension", false) { didSet { put("tension", tension) } }; var lint = get("lint", true) { didSet { put("lint", lint) } }
+    var background = get("background", true) { didSet { put("background", background) } }; var masters = get("masters", false) { didSet { put("masters", masters) } }; var coords = get("coords", false) { didSet { put("coords", coords) } }
+    var hints = get("hints", false) { didSet { put("hints", hints) } }; var pixels = get("pixels", false) { didSet { put("pixels", pixels) } }; var grid = get("grid", true) { didSet { put("grid", grid) } }; var snap = get("snap", true) { didSet { put("snap", snap) } }
     var order = get("order", false) { didSet { put("order", order) } }
     var paper = Paper(rawValue: UserDefaults.standard.string(forKey: "view.paper") ?? "") ?? .system { didSet { UserDefaults.standard.set(paper.rawValue, forKey: "view.paper") } }
     var ppem = 16
@@ -29,22 +29,22 @@ struct Ref: Hashable { var path: Int, node: Int }
     private(set) var font: Font
     /// Grows with every change; cheap to observe.
     private(set) var revision = 0
-    var workspace = Workspace.glyphs, tool = Tool.select
+    var workspace = Workspace.glyphs; var tool = Tool.select
     var masterID: String { didSet { thumbs = [:]; layerID = nil; clearSelection() } }
     /// Glyphs selected in the grid.
     var picked: Set<String> = []
-    var search = "", filter = "All"
+    var search = ""; var filter = "All"
     // Text line shown in the editor; "\n" breaks the line.
-    var line: [String] = [], cursor = 0 { didSet { if cursor != oldValue { clearSelection(); layerID = nil } } }
+    var line: [String] = []; var cursor = 0 { didSet { if cursor != oldValue { clearSelection(); layerID = nil } } }
     /// nil = the master layer.
     var layerID: String? { didSet { clearSelection() } }
-    var nodes: Set<Ref> = [], comps: Set<Int> = [], anchors: Set<Int> = [], guide: Int?
+    var nodes: Set<Ref> = []; var comps: Set<Int> = []; var anchors: Set<Int> = []; var guide: Int?
     /// User-space location for previews.
     var location: [String: Double] = [:]
-    var issues: [Issue] = [], checked = -1, checking = false
-    var status = "", statusID = 0
+    var issues: [Issue] = []; var checked = -1; var checking = false
+    var status = ""; var statusID = 0
     var scriptText = "// font.glyph(name), font.set(glyph) and paths(operation, …) are ready to use\nprint(font.names.length + ' glyphs');\n"
-    var editFilter: FilterKind?, showExport = false, showAdd = false, showDerive = false
+    var editFilter: FilterKind?; var showExport = false; var showAdd = false; var showDerive = false
     @ObservationIgnored weak var undo: UndoManager?
     @ObservationIgnored private var thumbs: [String: (CGPath, Double)] = [:]
     @ObservationIgnored private var dragStart: Font?
@@ -106,15 +106,15 @@ struct Ref: Hashable { var path: Int, node: Int }
     func invalidate() { thumbs = [:]; revision += 1 }
 
     // MARK: Filtered glyph list
-    static let filters = ["All", "Uppercase", "Lowercase", "Figures", "Punctuation", "Symbols", "Marks", "Composites", "Ligatures", "Empty", "Not Exported", "Incompatible", "Edited Kerning Groups"]
+    static let filters = ["All", "Uppercase", "Lowercase", "Figures", "Punctuation", "Symbols", "Marks", "Composites", "Ligatures", "Empty", "Not Exported", "Incompatible", "Has Kerning Groups"]
     func visible() -> [Glyph] {
         let q = search.lowercased(); let hex = UInt32(q.hasPrefix("u+") ? String(q.dropFirst(2)) : "", radix: 16), one = search.unicodeScalars.count == 1 ? search.unicodeScalars.first!.value : nil
         return font.glyphs.filter { g in (q.isEmpty || g.name.lowercased().contains(q) || hex.map(g.unicodes.contains) ?? false || one.map(g.unicodes.contains) ?? false || g.tags.contains { $0.lowercased().contains(q) }) && matches(g) }
     }
     private func matches(_ g: Glyph) -> Bool {
         switch filter { case "All": return true; case "Uppercase": return GlyphDB.isUpper(g); case "Lowercase": return GlyphDB.isLower(g); case "Figures": return g.cat == .number; case "Punctuation": return g.cat == .punctuation; case "Symbols": return g.cat == .symbol; case "Marks": return g.cat == .mark
-        case "Composites": return !(g.layers.first?.components.isEmpty ?? true); case "Ligatures": return g.name.contains("_"); case "Empty": return g.layers.allSatisfy(\.isEmpty); case "Not Exported": return !g.export; case "Incompatible": return font.masters.count > 1 && !font.incompatibilities(g).isEmpty; case "Edited Kerning Groups": return g.kernLeft != nil || g.kernRight != nil
-        default: return filter.hasPrefix("script:") ? GlyphDB.script(g)?.name == filter.dropFirst(7) : g.tags.contains(filter) } }
+        case "Composites": return !(g.layers.first?.components.isEmpty ?? true); case "Ligatures": return g.name.contains("_"); case "Empty": return g.layers.allSatisfy(\.isEmpty); case "Not Exported": return !g.export; case "Incompatible": return font.masters.count > 1 && !font.incompatibilities(g).isEmpty; case "Has Kerning Groups": return g.kernLeft != nil || g.kernRight != nil
+        default: return filter.hasPrefix("script:") ? GlyphDB.script(g)?.name == String(filter.dropFirst(7)) : g.tags.contains(filter) } }
     func runChecks() {
         guard !checking else { return }; checking = true; let f = font, r = revision; let box = Box(f)
         Task.detached(priority: .userInitiated) { let i = Lint.run(box.value); await MainActor.run { self.issues = i; self.checked = r; self.checking = false } } }

@@ -9,7 +9,7 @@ func has(_ n: String) -> Bool { args.contains(n) }
 
 do {
     guard args.count >= 2 || args.first == "help" else {
-        print("usage: xtype convert in out.xtype | export in outdir [--variable|--instances] [--otf] [--no-hint] [--keep-overlap] [--woff] [--woff2] [--svg]\n       xtype lint in [--fix out] | comfort in | space in out | kern in out [--text FILE] | proof in out.html"); exit(args.isEmpty ? 0 : 1)
+        print("usage: xtype convert in out.xtype | export in outdir [--variable|--instances] [--otf] [--no-hint] [--keep-overlap] [--woff] [--woff2] [--svg]\n       xtype lint in [--fix out] | comfort in | space in out | kern in out | proof in out.html"); exit(args.isEmpty ? 0 : 1)
     }
     let t0 = Date(), f = try FontIO.open(URL(fileURLWithPath: args[1])).font
     switch args[0] {

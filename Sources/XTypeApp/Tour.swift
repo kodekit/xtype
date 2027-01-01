@@ -6,7 +6,7 @@ import XTypeCore
     static func run(_ dir: String) {
         let out = URL(fileURLWithPath: dir), env = ProcessInfo.processInfo.environment; try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         func log(_ s: String) { FileHandle.standardError.write(Data(("tour: " + s + "\n").utf8)) }
-        func open(_ done: @escaping (FontDocument) -> Void) { if let p = env["XTYPE_FONT"] { NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: p), display: true) { d, _, e in if let d = d as? FontDocument { done(d) } else { log("FAILED open \(e?.localizedDescription ?? "")"); exit(1) } } } else { let d = FontDocument(); NSDocumentController.shared.addDocument(d); d.makeWindowControllers(); d.showWindows(); done(d) } }
+        func open(_ done: @escaping @MainActor (FontDocument) -> Void) { if let p = env["XTYPE_FONT"] { NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: p), display: true) { d, _, e in if let d = d as? FontDocument { done(d) } else { log("FAILED open \(e?.localizedDescription ?? "")"); exit(1) } } } else { let d = FontDocument(); NSDocumentController.shared.addDocument(d); d.makeWindowControllers(); d.showWindows(); done(d) } }
         NSApp.activate(); open { d in let m = d.model, w = d.windowControllers[0].window!, o = ViewOptions.shared; w.setFrame(NSRect(x: 40, y: 40, width: 1360, height: 860), display: true)
             func outline() { o.fill = true; o.nodes = true; o.comb = false; o.tension = false; o.masters = false; o.pixels = false; o.hints = false; o.paper = .system; m.layerID = nil; m.clearSelection() }
             var steps: [(String, Double, () -> Void)] = [

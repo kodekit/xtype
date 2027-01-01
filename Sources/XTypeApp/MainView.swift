@@ -37,7 +37,7 @@ struct Sidebar: View {
         List {
             Section("Workspace") { ForEach(Workspace.allCases) { w in Button { go(w) } label: { Label(w.rawValue, systemImage: w.symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).listRowBackground(row(model.workspace == w)) } }
             if model.workspace == .glyphs {
-                Section("Show") { ForEach(FontModel.filters, id: \.self) { f in filter(f, f == "Edited Kerning Groups" ? "Has Kerning Groups" : f) } }
+                Section("Show") { ForEach(FontModel.filters, id: \.self) { f in filter(f, f) } }
                 if scripts.count > 1 { Section("Scripts") { ForEach(scripts, id: \.self) { filter("script:" + $0, $0) } } }
                 if !tags.isEmpty { Section("Tags") { ForEach(tags, id: \.self) { filter($0, $0) } } }
             }
@@ -178,7 +178,7 @@ struct SpacingView: View { @Bindable var model: FontModel
     static let samples = ["nnanno nnoooo", "HHAHHO HHOOOO", "AVAWAYATATo", "Typography Kerning", "“Wow,” Yves. Try. Lot’s", "0011223344556677"]
     private var token: Int { var h = Hasher(); h.combine(model.line); h.combine(model.cursor); h.combine(model.masterID); h.combine(ViewOptions.shared.paper); return h.finalize() }
     var body: some View { Canvas(model: model, spacing: true, revision: model.revision, token: token).safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { LineField(model: model); HStack { ForEach(Self.samples, id: \.self) { s in Button(s) { model.setText(s); model.cursor = 0; model.onFit?() }.lineLimit(1) }; Spacer() }.buttonStyle(.borderless).padding(.horizontal, 12).padding(.bottom, 6).background(.bar) } } } }
-struct SpacingInspector: View { @Bindable var model: FontModel; @State private var q = "", depth = 15.0, track = 0.0, strict = 8.0, replace = false, models = ""
+struct SpacingInspector: View { @Bindable var model: FontModel; @State private var q = ""; @State private var depth = 15.0; @State private var track = 0.0; @State private var strict = 8.0; @State private var replace = false; @State private var models = ""
     private var pairs: [(String, String, Double)] { let k = model.font.kerning[model.masterID] ?? [:]; return k.flatMap { a, r in r.map { (a, $0.key, $0.value) } }.filter { q.isEmpty || $0.0.localizedCaseInsensitiveContains(q) || $0.1.localizedCaseInsensitiveContains(q) }.sorted { ($0.0, $0.1) < ($1.0, $1.1) } }
     var body: some View {
         if let b = model.glyphName, let g = model.glyph { let a = model.cursor > 0 && model.line[model.cursor - 1] != "\n" ? model.line[model.cursor - 1] : nil, id = model.masterID

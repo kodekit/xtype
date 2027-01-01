@@ -20,7 +20,7 @@ final class DocumentController: NSDocumentController {
     override func beginOpenPanel(_ p: NSOpenPanel, forTypes t: [String]?) async -> Int { p.allowedContentTypes = []; p.canChooseDirectories = false; p.treatsFilePackagesAsDirectories = false; p.canChooseDirectories = true; p.message = "XType, UFO, designspace, Glyphs, OpenType, TrueType, WOFF and WOFF2"; return await super.beginOpenPanel(p, forTypes: nil) }
     override func openDocument(withContentsOf url: URL, display: Bool, completionHandler done: @escaping (NSDocument?, Bool, Error?) -> Void) {
         if url.pathExtension.lowercased() == "xtype" { super.openDocument(withContentsOf: url, display: display, completionHandler: done); return }
-        do { let (f, notes) = try FontIO.open(url), d = FontDocument(f); d.fileType = Self.native.identifier; d.setDisplayName(url.deletingPathExtension().lastPathComponent); addDocument(d); d.makeWindowControllers(); if display { d.showWindows() }; d.updateChangeCount(.changeDone); if !notes.isEmpty { d.model.say(notes.joined(separator: " ")) }; noteNewRecentDocumentURL(url); done(d, false, nil) } catch { done(nil, false, error) } }
+        do { let (f, notes) = try FontIO.open(url), d = FontDocument(f); d.fileType = Self.native.identifier; d.displayName = url.deletingPathExtension().lastPathComponent; addDocument(d); d.makeWindowControllers(); if display { d.showWindows() }; d.updateChangeCount(.changeDone); if !notes.isEmpty { d.model.say(notes.joined(separator: " ")) }; noteNewRecentDocumentURL(url); done(d, false, nil) } catch { done(nil, false, error) } }
 }
 
 final class FontDocument: NSDocument {

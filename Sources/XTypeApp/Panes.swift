@@ -13,7 +13,7 @@ struct CodeEditor: NSViewRepresentable { @Binding var text: String; var line: In
 }
 
 struct FeaturesView: View {
-    let model: FontModel; @State private var pick = "prefix", code = "", result = "", bad = false, full = false
+    let model: FontModel; @State private var pick = "prefix"; @State private var code = ""; @State private var result = ""; @State private var bad = false; @State private var full = false
     private var feature: Feature? { model.font.features.first { $0.id == pick } }
     private var klass: FeaClass? { model.font.classes.first { $0.id == pick } }
     var body: some View {
@@ -58,7 +58,7 @@ struct PreviewInspector: View { @Bindable var model: FontModel; @Bindable privat
 
 // MARK: - Check
 
-struct CheckView: View { let model: FontModel; @State private var tab = 0, closed: Set<String> = [], report: ComfortReport?, reportKey = ""
+struct CheckView: View { let model: FontModel; @State private var tab = 0; @State private var closed: Set<String> = []; @State private var report: ComfortReport?; @State private var reportKey = ""
     private var groups: [(String, [Issue])] { Dictionary(grouping: model.issues, by: \.check).sorted { a, b in (a.value[0].severity, Lint.title(a.key)) < (b.value[0].severity, Lint.title(b.key)) }.map { ($0.key, $0.value) } }
     var body: some View {
         VStack(spacing: 0) { HStack { Picker("View", selection: $tab) { Text("Problems").tag(0); Text("Reading Comfort").tag(1) }.pickerStyle(.segmented).labelsHidden().fixedSize(); Spacer(); if tab == 0 { if model.checking { ProgressView().controlSize(.small) }; Button("Run Script Checks") { Scripts.shared.runChecks(on: model) { model.issues += $0 } }.disabled(!Scripts.shared.items.contains { $0.kind == .check }); Button("Fix All") { fix(nil) }.disabled(!model.issues.contains(where: \.fixable)); Button("Check Again") { model.runChecks() } } }.padding(10).background(.bar); if tab == 0 { problems } else { comfort } }
@@ -92,7 +92,7 @@ struct AddGlyphsSheet: View { let model: FontModel; @Environment(\.dismiss) priv
     private func missing(_ c: [UInt32]) -> [String] { let h = Set(model.font.glyphs.flatMap(\.unicodes)); return c.filter { !h.contains($0) }.map { GlyphDB.name(unicode: $0) } }
     var body: some View { VStack(alignment: .leading, spacing: 12) { Text("Add Glyphs").font(.title2.weight(.semibold)); Text("Enter names, characters or U+ codes, separated by spaces. Accented letters are composed when their parts exist.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true); TextEditor(text: $text).font(.body.monospaced()).frame(height: 90).overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator)); List(GlyphDB.sets, id: \.name) { s in let m = missing(s.codes); HStack { Text(s.name); Spacer(); Text("\(s.codes.count - m.count) of \(s.codes.count)").foregroundStyle(.secondary).monospacedDigit(); Button("Add \(m.count)") { Actions.addGlyphs(model, m) }.disabled(m.isEmpty) } }.frame(height: 260); HStack { Spacer(); Button("Close") { dismiss() }.keyboardShortcut(.cancelAction); Button("Add") { Actions.addGlyphs(model, names); dismiss() }.keyboardShortcut(.defaultAction).disabled(names.isEmpty) } }.padding(20).frame(width: 480) } }
 
-struct DeriveSheet: View { let model: FontModel; @Environment(\.dismiss) private var dismiss; @State private var kind = Scaler.Derived.smallCaps, keep = 85.0
+struct DeriveSheet: View { let model: FontModel; @Environment(\.dismiss) private var dismiss; @State private var kind = Scaler.Derived.smallCaps; @State private var keep = 85.0
     var body: some View { VStack(alignment: .leading, spacing: 12) { Text("Make Derived Glyphs").font(.title2.weight(.semibold)); Picker("Create", selection: $kind) { ForEach(Scaler.Derived.allCases, id: \.self) { Text($0.rawValue).tag($0) } }; HStack { Text("Keep stem weight"); Slider(value: $keep, in: 0...100); Text("\(Int(keep))%").monospacedDigit().frame(width: 40) }; Text("New glyphs are added with the suffix “.\(kind.suffix)”. Glyphs that exist are left alone. Review the result: small sizes usually need some redrawing.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true); HStack { Spacer(); Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction); Button("Create") { let t = model.targets; var n: [String] = []; model.edit("Make \(kind.rawValue)") { f in n = Scaler.derive(&f, kind, from: t, keep: keep / 100); FeatureGenerator.update(&f) }; if model.workspace == .glyphs, !n.isEmpty { model.picked = Set(n) }; model.say("Created \(n.count) glyph\(n.count == 1 ? "" : "s")"); dismiss() }.keyboardShortcut(.defaultAction) } }.padding(20).frame(width: 420) } }
 
 struct FilterSheet: View { let model: FontModel, kind: FilterKind; @Environment(\.dismiss) private var dismiss; @State private var v: [String: Double] = [:]

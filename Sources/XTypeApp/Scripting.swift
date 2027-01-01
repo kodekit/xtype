@@ -7,7 +7,7 @@ struct Script: Identifiable, Hashable { enum Kind: String { case script, filter,
 
 /// JavaScript plugins. Scripts work on a copy of the font off the main thread; the result becomes one undo step.
 @MainActor @Observable final class Scripts {
-    static let shared = Scripts(); private(set) var items: [Script] = []; var output = "", running = false; @ObservationIgnored private var ticket = 0
+    static let shared = Scripts(); private(set) var items: [Script] = []; var output = ""; var running = false; @ObservationIgnored private var ticket = 0
     static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("XType/Scripts") }
     func reload() {
         let dirs = [Bundle.main.resourceURL?.appendingPathComponent("Scripts"), Self.folder].compactMap { $0 }; var seen = Set<String>(); items = []

@@ -6,7 +6,7 @@ import XTypeCore
 final class GlyphGridView: NSView {
     var model: FontModel!, glyphs: [Glyph] = [], cell: CGFloat = 92; private var anchor: Int?, seen = -1, typed = "", typedAt = Date.distantPast
     override var isFlipped: Bool { true }; override var acceptsFirstResponder: Bool { true }
-    private var cols: Int { max(1, Int((bounds.width - 16) / cell)) }, w: CGFloat { (bounds.width - 16) / CGFloat(cols) }, h: CGFloat { cell + 20 }
+    private var cols: Int { max(1, Int((bounds.width - 16) / cell)) }; private var w: CGFloat { (bounds.width - 16) / CGFloat(cols) }; private var h: CGFloat { cell + 20 }
     private func rect(_ i: Int) -> NSRect { NSRect(x: 8 + CGFloat(i % cols) * w, y: 8 + CGFloat(i / cols) * h, width: w, height: h) }
     private func hit(_ e: NSEvent) -> Int? { let p = convert(e.locationInWindow, from: nil), c = Int((p.x - 8) / w), r = Int((p.y - 8) / h), i = r * cols + c; return p.x >= 8 && c < cols && p.y >= 8 && glyphs.indices.contains(i) ? i : nil }
     func refresh() { resize(); needsDisplay = true }

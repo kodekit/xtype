@@ -5,6 +5,7 @@ public struct Issue: Hashable, Sendable, Identifiable {
         public var title: String { ["Error", "Warning", "Note"][rawValue] } }
     public var check: String, severity: Severity, glyph: String?, layer: String?, at: Pt?, message: String, fixable: Bool
     public var id: String { "\(check)|\(glyph ?? "")|\(layer ?? "")|\(at.map { "\($0.x),\($0.y)" } ?? "")|\(message)" }
+    public init(check: String, severity: Severity, glyph: String?, layer: String?, at: Pt?, message: String, fixable: Bool) { self.check = check; self.severity = severity; self.glyph = glyph; self.layer = layer; self.at = at; self.message = message; self.fixable = fixable }
 }
 
 /// Quality checks for outlines, metrics, interpolation and font data, with safe automatic fixes.

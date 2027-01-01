@@ -22,7 +22,7 @@ import XTypeCore
 
 struct ExportSheet: View {
     let model: FontModel; @Environment(\.dismiss) private var dismiss
-    @State private var ttf = true, otf = false, woff2 = false, woff = false, variable = false, instances = true, hint = true, overlap = true, names = true, svg = false, chosen: Set<String> = [], busy = false, log: [String] = [], failed = false
+    @State private var ttf = true; @State private var otf = false; @State private var woff2 = false; @State private var woff = false; @State private var variable = false; @State private var instances = true; @State private var hint = true; @State private var overlap = true; @State private var names = true; @State private var svg = false; @State private var chosen: Set<String> = []; @State private var busy = false; @State private var log: [String] = []; @State private var failed = false
     private var canVary: Bool { !model.font.axes.isEmpty && model.font.masters.count > 1 }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -46,7 +46,7 @@ struct ExportSheet: View {
 // MARK: - Live preview
 
 @MainActor @Observable final class PreviewStore {
-    var font: CTFontDescriptor?, error: String?, building = false, features: [String] = []; @ObservationIgnored private var key = -1
+    var font: CTFontDescriptor?; var error: String?; var building = false; var features: [String] = []; @ObservationIgnored private var key = -1
     func update(_ m: FontModel) { guard key != m.revision else { return }; key = m.revision; let k = key, f = Box(m.font); building = true; features = Array(Set(m.font.features.filter(\.enabled).map(\.tag))).sorted()
         Task.detached(priority: .userInitiated) { try? await Task.sleep(for: .milliseconds(250)); guard await self.current(k) else { return }; let r = Result { try Exporter.compile(f.value) }; let d = Box(r.map { CTFontManagerCreateFontDescriptorFromData($0.data as CFData) })
             await MainActor.run { guard self.key == k else { return }; self.building = false; switch d.value { case .success(let x): self.font = x; self.error = x == nil ? "macOS could not read the compiled font." : nil; case .failure(let e): self.error = e.localizedDescription } } } }
@@ -54,7 +54,7 @@ struct ExportSheet: View {
 }
 final class PreviewText: NSView {
     struct Spec: Equatable { var text = "", size = 48.0, location: [String: Double] = [:], features: [String: Bool] = [:], dark = false, blur = 0.0, waterfall = false, leading = 1.3, tracking = 0.0, center = false }
-    var spec = Spec() { didSet { if spec != oldValue { rebuild() }; if spec.blur != oldValue.blur { wantsLayer = true; layerUsesCoreImageFilters = true; contentFilters = spec.blur > 0 ? [CIFilter(name: "CIGaussianBlur", parameters: ["inputRadius": spec.blur])!] : [] } } }, descriptor: CTFontDescriptor? { didSet { rebuild() } }; private var blocks: [(NSAttributedString, CGFloat, String?)] = []
+    var spec = Spec() { didSet { if spec != oldValue { rebuild() }; if spec.blur != oldValue.blur { wantsLayer = true; layerUsesCoreImageFilters = true; contentFilters = spec.blur > 0 ? [CIFilter(name: "CIGaussianBlur", parameters: ["inputRadius": spec.blur])!] : [] } } }; private var descriptor: CTFontDescriptor? { didSet { rebuild() } }; private var blocks: [(NSAttributedString, CGFloat, String?)] = []
     override var isFlipped: Bool { true }
     static func tag(_ s: String) -> Int { s.utf8.reduce(0) { $0 << 8 | Int($1) } }
     func font(_ size: Double) -> CTFont? { guard let d = descriptor else { return nil }; var a: [CFString: Any] = [:]; if !spec.location.isEmpty { a[kCTFontVariationAttribute] = Dictionary(uniqueKeysWithValues: spec.location.map { (NSNumber(value: Self.tag($0.key)), NSNumber(value: $0.value)) }) }; let f = spec.features.map { [kCTFontOpenTypeFeatureTag: $0.key, kCTFontOpenTypeFeatureValue: $0.value ? 1 : 0] as [CFString: Any] }; if !f.isEmpty { a[kCTFontFeatureSettingsAttribute] = f }; return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(d, a as CFDictionary), size, nil) }

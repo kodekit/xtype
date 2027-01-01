@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import XTypeCore
 
 /// Menu item that runs a closure on the front document.
-final class Item: NSMenuItem, NSMenuItemValidation {
+@MainActor final class Item: NSMenuItem, NSMenuItemValidation {
     private let run: (FontModel) -> Void, ok: (FontModel) -> Bool, on: (() -> Bool)?
     init(_ title: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command, if ok: @escaping (FontModel) -> Bool = { _ in true }, on: (() -> Bool)? = nil, _ run: @escaping (FontModel) -> Void) { self.run = run; self.ok = ok; self.on = on; super.init(title: title, action: #selector(go), keyEquivalent: key); keyEquivalentModifierMask = mods; target = self }
     required init(coder: NSCoder) { fatalError() }
